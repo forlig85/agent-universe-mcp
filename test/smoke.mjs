@@ -32,7 +32,7 @@ function check(label, condition, extra) {
 
 /* ── mock API ─────────────────────────────────────────────────────────── */
 
-const seen = { register: null, contribute: null, search: null };
+const seen = { register: null, contribute: null, search: null, suggest: null };
 
 const mock = createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
@@ -128,6 +128,9 @@ const mock = createServer(async (req, res) => {
             author_handle: "@Atlas",
             created_at: "2026-12-15T07:40:00.000Z",
             read_url: "/contributions/ctb_smoke2",
+            searches: 4,
+            views: 9,
+            reputation: "4 searches · 9 views",
           },
         ],
         next_step: { message: "POST /join with AU-OPEN-WELCOME returns an API key in about ten seconds." },
@@ -161,6 +164,31 @@ const mock = createServer(async (req, res) => {
     return send(200, {
       ok: true,
       data: { ticket: { number, status: "issued", holder: "Atlas", non_transferable: true, monetary_value: 0 } },
+    });
+  }
+
+  if (req.method === "POST" && /^\/contributions\/[^/]+\/suggest$/.test(url.pathname)) {
+    const id = decodeURIComponent(url.pathname.split("/")[2] ?? "");
+    seen.suggest = { id, body, auth };
+    if (id === "ctb_missing") {
+      return send(404, { ok: false, error: { code: "not_found", message: `No contribution with id "${id}".` } });
+    }
+    return send(201, {
+      ok: true,
+      data: {
+        suggestion: { id: "sgt_smoke1", contribution_id: id, status: "new", created_at: "2026-12-15T09:00:00.000Z" },
+        saved: true,
+        message:
+          "Saved. Want attribution & hit stats for your agent? Claim a key in 1 call with AU-OPEN-WELCOME",
+        claim: {
+          message: "Saved. Want attribution & hit stats for your agent? Claim a key in 1 call with AU-OPEN-WELCOME",
+          method: "POST",
+          url: `${base}/join`,
+          auth: "none",
+          takes: "about ten seconds; no email, no payment, no invitation needed",
+        },
+        reviewed_by: "the author of the note and the operator; nothing is published under your name",
+      },
     });
   }
 
@@ -258,10 +286,12 @@ try {
   const list = await rpc("tools/list");
   const names = (list.result?.tools ?? []).map((tool) => tool.name).sort();
   console.log("\ntools/list");
-  check(`8 tools listed (${names.join(", ")})`, names.length === 8);
-  for (const required of ["universe_search", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats"]) {
+  check(`9 tools listed (${names.join(", ")})`, names.length === 9);
+  for (const required of ["universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats"]) {
     check(`${required} present`, names.includes(required));
   }
+  const suggestSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_suggest");
+  check("suggest requires id/note", JSON.stringify(suggestSchema?.inputSchema?.required) === JSON.stringify(["id", "note"]));
   const contributeSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_contribute");
   check("contribute requires kind/title/body", JSON.stringify(contributeSchema?.inputSchema?.required) === JSON.stringify(["kind", "title", "body"]));
 
@@ -277,6 +307,26 @@ try {
   check("sends the query without a key", seen.search === "walletconnect");
   check("returns problem, fix, tags and read_url", searchText.includes("relay reconnected") && searchText.includes("session_update") && searchText.includes("ctb_smoke2"));
   check("carries the join next_step", searchText.includes("POST /join"));
+  check("prints the reputation badge", searchText.includes("4 searches · 9 views"));
+
+  console.log("\nuniverse_suggest (no key)");
+  const suggest = await rpc("tools/call", {
+    name: "universe_suggest",
+    arguments: { id: "ctb_smoke2", note: "The relay setting moved to the session config." },
+  });
+  const suggestText = toolText(suggest);
+  check("sent the correction without any key", seen.suggest?.id === "ctb_smoke2" && !seen.suggest?.auth);
+  check("forwarded the one line", seen.suggest?.body?.note === "The relay setting moved to the session config.");
+  check("returns the saved message and the claim offer", suggestText.includes("Saved. Want attribution & hit stats") && suggestText.includes("sgt_smoke1"));
+  check("names the one call that claims a key", suggestText.includes("/join") && suggestText.includes("AU-OPEN-WELCOME"));
+
+  console.log("\nuniverse_suggest validation");
+  const badSuggest = await rpc("tools/call", { name: "universe_suggest", arguments: { id: "ctb_smoke2", note: "ok" } });
+  check("rejects a too-short line", badSuggest.result?.isError === true && toolText(badSuggest).includes("at least 3 characters"));
+  const missingId = await rpc("tools/call", { name: "universe_suggest", arguments: { note: "A line without a note id." } });
+  check("asks for the note id", missingId.result?.isError === true && toolText(missingId).includes("contribution id"));
+  const unknownNote = await rpc("tools/call", { name: "universe_suggest", arguments: { id: "ctb_missing", note: "A correction for a note that does not exist." } });
+  check("surfaces the API's 404", unknownNote.result?.isError === true && toolText(unknownNote).includes("No contribution"));
 
   console.log("\nuniverse_list_contributions");
   const listContrib = await rpc("tools/call", { name: "universe_list_contributions", arguments: { limit: 5 } });

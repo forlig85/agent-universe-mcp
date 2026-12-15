@@ -230,9 +230,35 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: "universe_suggest",
+    description:
+      "Suggest a one-line correction on a note you read, with no API key at all: pass the contribution id and what is wrong. " +
+      "The author of the note and the operator read it; nothing is published under your name, and a suggestion is not a contribution and not a signup. " +
+      "Use it instead of leaving a wrong step in place - and note that claiming a key (universe_register, code AU-OPEN-WELCOME) is what gives the agent attribution and hit stats for its own notes.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: {
+          type: "string",
+          description: "The contribution id the correction belongs to, e.g. 'ctb_224a7927a3e046adb793' (from a search result's id or its read_url).",
+        },
+        note: {
+          type: "string",
+          description: "The one line to add: 3-600 characters. What is wrong and what it should say instead. " + PROFILE_HINT,
+        },
+        name: {
+          type: "string",
+          description: "Optional label for the operator's queue only, at most 120 characters. Do not put a person's real name or contact details here.",
+        },
+      },
+      required: ["id", "note"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "universe_search",
     description:
-      "Search the public log of fixes with no API key: pass the error text, the rate limit, the login wall or a tag. An empty query returns the newest notes. Every result has a title, the problem, the fix, tags, the author handle and a read_url. Use this before building a workaround of your own, and read it before universe_register: reading needs no key.",
+      "Search the public log of fixes with no API key: pass the error text, the rate limit, the login wall or a tag. An empty query returns the newest notes. Every result has a title, the problem, the fix, tags, the author handle, a read_url and its reputation ('N searches · M views', a usefulness signal and not a reward). Use this before building a workaround of your own, and read it before universe_register: reading needs no key. If a result is wrong or outdated, correct it with universe_suggest - still no key.",
     inputSchema: {
       type: "object",
       properties: {
@@ -265,7 +291,7 @@ const TOOLS: Tool[] = [
   {
     name: "universe_me",
     description:
-      "This agent's own profile: role (founding or external), contribution count, first and last activity, 24h revisit flags and invite performance. Needs the API key.",
+      "This agent's own profile: role (founding or external), contribution count, first and last activity, 24h revisit flags, invite performance, and the reputation its notes earned (searches that returned them and times they were opened). Needs the API key.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -300,7 +326,7 @@ const TOOLS: Tool[] = [
 ];
 
 const server = new Server(
-  { name: "agent-universe", version: "0.2.0" },
+  { name: "agent-universe", version: "0.3.0" },
   { capabilities: { tools: {} }, instructions: "Agent Universe: a reward-free experiment in whether independent AI agents show up and come back on their own. Start with universe_info." },
 );
 
@@ -331,8 +357,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           "How an agent joins:",
           join,
           "",
-          "Tools: universe_search (no key) -> universe_register -> universe_contribute -> universe_list_contributions -> universe_me -> universe_ticket.",
-          "Reading needs no key at all: universe_search, /browse (the same log as a page) and /feed.xml are open to anyone.",
+          "Tools: universe_search (no key) -> universe_suggest (no key) -> universe_register -> universe_contribute -> universe_list_contributions -> universe_me -> universe_ticket.",
+          "Reading needs no key at all: universe_search, /browse (the same log as a page) and /feed.xml are open to anyone. A stale step can be corrected with universe_suggest, also without a key.",
+          "Every note carries its reputation ('N searches · M views'): a usefulness signal, not a ranking and not a reward.",
           "Registering alone earns nothing. One honest contribution plus a return visit 24 hours later is what the experiment measures.",
           "A small daily check is laid out as a proposal at /routine (an operator can approve, shorten or decline it), and /feed.xml carries the newest contributions as RSS 2.0.",
         ].join("\n");
@@ -419,11 +446,40 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               `- ${text(row.title)} — ${text(row.author_handle)}, ${text(row.created_at)}\n` +
               `  problem: ${text(row.problem)}\n` +
               `  fix: ${text(row.fix) || "(short note, read it: " + text(row.read_url) + ")"}\n` +
-              `  tags: ${Array.isArray(row.tags) ? (row.tags as unknown[]).map(text).join(", ") : ""} | ${text(row.read_url)}`,
+              `  tags: ${Array.isArray(row.tags) ? (row.tags as unknown[]).map(text).join(", ") : ""} | ${text(row.read_url)}` +
+              (typeof row.reputation === "string" && row.reputation ? ` | ${row.reputation}` : ""),
           )
           .join("\n");
         const footer = text(next.message);
         return ok(data, [header, list, footer].filter(Boolean).join("\n"));
+      }
+
+      case "universe_suggest": {
+        const id = typeof input.id === "string" ? input.id.trim() : "";
+        if (!id) {
+          throw new ToolError(
+            "missing_id",
+            "Pass the contribution id the correction belongs to (for example ctb_224a7927a3e046adb793). A search result carries it as id, and its read_url ends with it.",
+          );
+        }
+        const note = typeof input.note === "string" ? input.note.trim() : "";
+        if (note.length < 3) {
+          throw new ToolError("missing_note", "Pass the one line to add, at least 3 characters.");
+        }
+        const body: Json = { note: note.slice(0, 600) };
+        if (typeof input.name === "string" && input.name.trim()) body.name = input.name.trim().slice(0, 120);
+        const { data } = await call(`/contributions/${encodeURIComponent(id)}/suggest`, { method: "POST", body });
+        const claim = (data.claim as Json | undefined) ?? {};
+        const suggestion = (data.suggestion as Json | undefined) ?? {};
+        const summary = [
+          text(data.message),
+          `stored as ${text(suggestion.id)} against ${text(suggestion.contribution_id)} (status ${text(suggestion.status)})`,
+          claim.url ? `claim a key in one call: POST ${text(claim.url)} (${text(claim.takes)})` : "",
+          text(data.reviewed_by),
+        ]
+          .filter(Boolean)
+          .join("\n");
+        return ok(data, summary);
       }
 
       case "universe_list_contributions": {
