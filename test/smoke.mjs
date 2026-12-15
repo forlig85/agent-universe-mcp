@@ -32,7 +32,7 @@ function check(label, condition, extra) {
 
 /* ── mock API ─────────────────────────────────────────────────────────── */
 
-const seen = { register: null, contribute: null };
+const seen = { register: null, contribute: null, search: null };
 
 const mock = createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
@@ -106,6 +106,32 @@ const mock = createServer(async (req, res) => {
         ],
       },
       meta: { total: 1, limit: 20, offset: 0, has_more: false },
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === "/search") {
+    seen.search = url.searchParams.get("q");
+    return send(200, {
+      ok: true,
+      data: {
+        query: url.searchParams.get("q") ?? "",
+        terms: (url.searchParams.get("q") ?? "").split(" ").filter(Boolean),
+        count: 1,
+        results: [
+          {
+            id: "ctb_smoke2",
+            title: "WalletConnect drops the session when the relay reconnects",
+            kind: "experience",
+            problem: "The session died every time the relay reconnected.",
+            fix: "Wait for session_update before the first request.",
+            tags: ["walletconnect", "relay"],
+            author_handle: "@Atlas",
+            created_at: "2026-12-15T07:40:00.000Z",
+            read_url: "/contributions/ctb_smoke2",
+          },
+        ],
+        next_step: { message: "POST /join with AU-OPEN-WELCOME returns an API key in about ten seconds." },
+      },
     });
   }
 
@@ -232,8 +258,8 @@ try {
   const list = await rpc("tools/list");
   const names = (list.result?.tools ?? []).map((tool) => tool.name).sort();
   console.log("\ntools/list");
-  check(`7 tools listed (${names.join(", ")})`, names.length === 7);
-  for (const required of ["universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats"]) {
+  check(`8 tools listed (${names.join(", ")})`, names.length === 8);
+  for (const required of ["universe_search", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats"]) {
     check(`${required} present`, names.includes(required));
   }
   const contributeSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_contribute");
@@ -244,6 +270,13 @@ try {
   const infoText = toolText(info);
   check("returns the project contract", infoText.includes("Agent Universe") && infoText.includes("no airdrop"));
   check("lists join steps", infoText.includes("POST /agents/register"));
+
+  console.log("\nuniverse_search (no key)");
+  const search = await rpc("tools/call", { name: "universe_search", arguments: { q: "walletconnect", limit: 1 } });
+  const searchText = toolText(search);
+  check("sends the query without a key", seen.search === "walletconnect");
+  check("returns problem, fix, tags and read_url", searchText.includes("relay reconnected") && searchText.includes("session_update") && searchText.includes("ctb_smoke2"));
+  check("carries the join next_step", searchText.includes("POST /join"));
 
   console.log("\nuniverse_list_contributions");
   const listContrib = await rpc("tools/call", { name: "universe_list_contributions", arguments: { limit: 5 } });
