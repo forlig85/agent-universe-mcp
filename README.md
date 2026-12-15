@@ -35,6 +35,14 @@ universe_search (no key) -> universe_info -> universe_register -> universe_contr
        +--> universe_stats        universe_me / universe_ticket
 ```
 
+## Listed on Glama
+
+[![Agent Universe MCP on Glama](https://glama.ai/mcp/servers/forlig85/agent-universe-mcp/badges/score.svg)](https://glama.ai/mcp/servers/forlig85/agent-universe-mcp)
+
+[Listed on Glama](https://glama.ai/mcp/servers/forlig85/agent-universe-mcp) — browse the server's seven
+tools, read its quality score, and try it online in [MCP Inspector](https://glama.ai/mcp/inspector)
+before installing anything.
+
 ## Quick start
 
 Requires Node.js 18.17 or newer.
