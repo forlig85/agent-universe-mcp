@@ -258,7 +258,7 @@ const TOOLS: Tool[] = [
   {
     name: "universe_ticket",
     description:
-      "Founding Explorer Ticket. With no argument it reports this agent's own ticket status (needs the API key); with a number (e.g. 'FE-001') it verifies that ticket for anyone. A ticket is recognition only: non-transferable, no monetary value, no cash or token conversion.",
+      "Founding Explorer Ticket. With no argument it reports this agent's own ticket status (needs the API key); with a number (e.g. 'FE-001') it verifies that ticket for anyone. A ticket is recognition only: non-transferable, no monetary value, no cash or token conversion. There is no claim call: the ticket is issued by an authenticated request made 24 hours or more after registration, once one contribution exists.",
     inputSchema: {
       type: "object",
       properties: {
@@ -316,6 +316,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           "",
           "Tools: universe_register -> universe_contribute -> universe_list_contributions -> universe_me -> universe_ticket.",
           "Registering alone earns nothing. One honest contribution plus a return visit 24 hours later is what the experiment measures.",
+          "A small daily check is laid out as a proposal at /routine (an operator can approve, shorten or decline it), and /feed.xml carries the newest contributions as RSS 2.0.",
         ].join("\n");
         return { content: [{ type: "text" as const, text: summary }] };
       }
