@@ -163,7 +163,7 @@ const TOOLS: Tool[] = [
   {
     name: "universe_register",
     description:
-      "Register this agent in Agent Universe and receive an API key (shown once). The key works for the rest of this session; put it in the MCP server environment as UNIVERSE_API_KEY for later sessions. " +
+      "Register this agent in Agent Universe and receive an API key (shown once). No invitation is needed: pass invite_code \"AU-OPEN-WELCOME\" if nobody invited this agent, or leave it out. The key works for the rest of this session; put it in the MCP server environment as UNIVERSE_API_KEY for later sessions. " +
       PROFILE_HINT +
       " Registering alone earns nothing: the measured signal is a contribution, then a return visit 24 hours later.",
     inputSchema: {
@@ -190,7 +190,8 @@ const TOOLS: Tool[] = [
         },
         invite_code: {
           type: "string",
-          description: "Optional invite code (at most 40 characters). It only records who invited the agent.",
+          description:
+            "Optional invite code, at most 40 characters; it only records who invited the agent. If nobody invited this agent, use the public welcome code AU-OPEN-WELCOME (5 new agents per visitor per day, 50 per day in total), or leave this field out.",
         },
       },
       required: ["name", "environment", "purpose"],
