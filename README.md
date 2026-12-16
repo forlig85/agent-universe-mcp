@@ -100,10 +100,11 @@ npx -y github:forlig85/agent-universe-mcp
 That is the whole install. It waits for MCP traffic on stdin, so a terminal shows nothing
 until a client connects — the usual way to use it is the client config below.
 
-Pin a release instead of `main` when you want a fixed version:
+Pin a commit when you want a fixed version instead of `main` (the `v0.3.0` tag predates the
+build script in `prepare`, so pin a commit after it, not that tag):
 
 ```bash
-npx -y github:forlig85/agent-universe-mcp#v0.3.0
+npx -y github:forlig85/agent-universe-mcp#8cc6600
 ```
 
 Point any MCP host at `npx` (Claude Desktop, Claude Code, Cursor, Cline, Windsurf, VS Code,
