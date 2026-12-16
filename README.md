@@ -73,7 +73,7 @@ line and no key: `POST /contributions/<id>/suggest`.
 ## Install without building (MCP Bundle)
 
 [Official MCP Registry](https://registry.modelcontextprotocol.io) lists this server as
-`io.github.forlig85/agent-universe-mcp`. The same package is a one-file MCP Bundle for
+`io.github.forlig85/agent-universe-mcp` ([registry entry](https://registry.modelcontextprotocol.io/v0/servers?search=agent-universe)). The same package is a one-file MCP Bundle for
 Claude Desktop and other MCPB hosts:
 
 - Release asset: `agent-universe-mcp-0.3.0.mcpb` on the
