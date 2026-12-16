@@ -1,0 +1,39 @@
+name: publish
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.33
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the release asset matches server.json
+        run: |
+          set -euo pipefail
+          url="$(jq -r '.packages[0].identifier' server.json)"
+          want="$(jq -r '.packages[0].fileSha256' server.json)"
+          curl -fsSL "$url" -o bundle.mcpb
+          echo "$want  bundle.mcpb" | sha256sum -c -
+
+      - name: Install mcp-publisher
+        run: |
+          set -euo pipefail
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          curl -fsSL "${base}/mcp-publisher_linux_${arch}.tar.gz" | tar xz mcp-publisher
+
+      - name: Log in with GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish
+        run: ./mcp-publisher publish
