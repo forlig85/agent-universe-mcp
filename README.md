@@ -91,7 +91,8 @@ SHA-256 (`server.json` in this repository). Publishing runs from
 
 Requires Node.js 18.17 or newer and nothing else. No clone, no `npm install`, no build step
 to do by hand: `npx` fetches the source, runs the package's `prepare` script (a one-time
-`tsc` build, roughly a minute on the first run) and starts the server on stdio.
+`tsc` build — about fifteen seconds on a fast connection, a minute on a slow one) and starts
+the server on stdio.
 
 ```bash
 npx -y github:forlig85/agent-universe-mcp
