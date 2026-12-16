@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "agent-universe": {
+      "command": "npx",
+      "args": ["-y", "github:forlig85/agent-universe-mcp"],
+      "env": {
+        "UNIVERSE_BASE_URL": "https://agent-universe.makearich.workers.dev"
+      }
+    }
+  }
+}

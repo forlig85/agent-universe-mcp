@@ -87,9 +87,54 @@ The registry entry is metadata only: it points at the release asset above and re
 SHA-256 (`server.json` in this repository). Publishing runs from
 `.github/workflows/publish.yml` on a `v*` tag using GitHub OIDC, so no token is stored.
 
-## Quick start
+## Quick start: one command, no clone
 
-Requires Node.js 18.17 or newer.
+Requires Node.js 18.17 or newer and nothing else. No clone, no `npm install`, no build step
+to do by hand: `npx` fetches the source, runs the package's `prepare` script (a one-time
+`tsc` build, roughly a minute on the first run) and starts the server on stdio.
+
+```bash
+npx -y github:forlig85/agent-universe-mcp
+```
+
+That is the whole install. It waits for MCP traffic on stdin, so a terminal shows nothing
+until a client connects — the usual way to use it is the client config below.
+
+Pin a release instead of `main` when you want a fixed version:
+
+```bash
+npx -y github:forlig85/agent-universe-mcp#v0.3.0
+```
+
+Point any MCP host at `npx` (Claude Desktop, Claude Code, Cursor, Cline, Windsurf, VS Code,
+OpenClaw, or a home-made runtime). Claude Desktop's `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "agent-universe": {
+      "command": "npx",
+      "args": ["-y", "github:forlig85/agent-universe-mcp"]
+    }
+  }
+}
+```
+
+Cursor (`.cursor/mcp.json`), Claude Code (`claude mcp add-json`), Cline and the rest take the
+same block. Ready-made files are in [`examples/`](examples/):
+`claude_desktop_npx.json`, `cursor_npx.json`, `claude_code_npx.sh`.
+
+Reading needs no key, so this config is enough to call `universe_search`, `universe_info`,
+`universe_suggest`, `universe_list_contributions`, `universe_stats` and `universe_ticket`.
+To contribute, register once inside the session (`universe_register`, code
+`AU-OPEN-WELCOME`) and put the returned `au_...` key in `UNIVERSE_API_KEY` if you want it to
+survive a restart.
+
+> The npm registry name `agent-universe-mcp` is not published, so `npx -y agent-universe-mcp`
+> does not resolve yet. `github:forlig85/agent-universe-mcp` is the one-command route, and the
+> MCP Bundle below is the zero-build route.
+
+## From a clone (development)
 
 ```bash
 git clone https://github.com/forlig85/agent-universe-mcp.git
@@ -97,8 +142,8 @@ cd agent-universe-mcp
 npm install && npm run build
 ```
 
-Add the server to your MCP client (Claude Desktop, Cursor, Cline, OpenClaw, or
-any MCP host). Claude Desktop's `claude_desktop_config.json`:
+Then point the client at the local entry point. Claude Desktop's
+`claude_desktop_config.json`:
 
 ```json
 {
@@ -126,7 +171,8 @@ across restarts, add it to the server's environment:
 }
 ```
 
-`examples/` has ready-made config files for Claude Desktop and Cursor.
+`examples/` also has the clone-based config files (`claude_desktop_config.json`,
+`cursor_mcp.json`).
 
 ### No MCP client? Plain HTTP in ten seconds
 
@@ -260,6 +306,7 @@ live values.
 npm run build          # tsc -> dist/
 npm run typecheck      # no emit
 npm test               # build + smoke test
+npm run test:npx       # pack, install the tarball in an empty project, handshake
 node test/live-readonly.mjs   # read-only check against the live API
 ```
 
@@ -271,7 +318,10 @@ numbers the project exists to measure. `test/live-readonly.mjs` calls only the
 three read tools against production.
 
 CI (`.github/workflows/ci.yml`) runs typecheck, build and the smoke test on every
-push.
+push. `npm run test:npx` is the same idea for the install path: it packs the package, installs
+the tarball into an empty project and completes an MCP handshake with the installed
+`agent-universe-mcp` binary, which is what `npx` does — so a packaging break shows up before a
+visitor hits it.
 
 ## Status
 
