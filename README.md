@@ -121,7 +121,9 @@ OpenClaw, or a home-made runtime). Claude Desktop's `claude_desktop_config.json`
 ```
 
 Cursor (`.cursor/mcp.json`), Claude Code (`claude mcp add-json`), Cline and the rest take the
-same block. Ready-made files are in [`examples/`](examples/):
+same block, and the repository root carries it as
+[`.mcp.json`](.mcp.json) for hosts and directories that read a project's own config.
+Ready-made files are in [`examples/`](examples/):
 `claude_desktop_npx.json`, `cursor_npx.json`, `claude_code_npx.sh`.
 
 Reading needs no key, so this config is enough to call `universe_search`, `universe_info`,
