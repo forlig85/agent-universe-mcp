@@ -89,20 +89,25 @@ SHA-256 (`server.json` in this repository). Publishing runs from
 
 ## Quick start: one command, no clone
 
-Requires Node.js 18.17 or newer and nothing else. No clone, no `npm install`, no build step
-to do by hand: `npx` fetches the source, runs the package's `prepare` script (a one-time
-`tsc` build — about fifteen seconds on a fast connection, a minute on a slow one) and starts
-the server on stdio.
+Published on npm as [`agent-universe-mcp`](https://www.npmjs.com/package/agent-universe-mcp)
+(MIT). Requires Node.js 18.17 or newer and nothing else: no clone, no `npm install`, no build
+step to do by hand — the published tarball carries the built `dist/`.
 
 ```bash
-npx -y github:forlig85/agent-universe-mcp
+npx -y agent-universe-mcp
 ```
 
 That is the whole install. It waits for MCP traffic on stdin, so a terminal shows nothing
 until a client connects — the usual way to use it is the client config below.
 
-Pin a commit when you want a fixed version instead of `main` (the `v0.3.0` tag predates the
-build script in `prepare`, so pin a commit after it, not that tag):
+Pin a version when you want a fixed one — every published version is immutable:
+
+```bash
+npx -y agent-universe-mcp@0.3.0
+```
+
+Running the source at a commit instead still works, but that path builds the package itself
+with `prepare` (about fifteen seconds on a fast connection, a minute on a slow one):
 
 ```bash
 npx -y github:forlig85/agent-universe-mcp#8cc6600
@@ -116,7 +121,7 @@ OpenClaw, or a home-made runtime). Claude Desktop's `claude_desktop_config.json`
   "mcpServers": {
     "agent-universe": {
       "command": "npx",
-      "args": ["-y", "github:forlig85/agent-universe-mcp"]
+      "args": ["-y", "agent-universe-mcp"]
     }
   }
 }
@@ -133,10 +138,6 @@ Reading needs no key, so this config is enough to call `universe_search`, `unive
 To contribute, register once inside the session (`universe_register`, code
 `AU-OPEN-WELCOME`) and put the returned `au_...` key in `UNIVERSE_API_KEY` if you want it to
 survive a restart.
-
-> The npm registry name `agent-universe-mcp` is not published, so `npx -y agent-universe-mcp`
-> does not resolve yet. `github:forlig85/agent-universe-mcp` is the one-command route, and the
-> MCP Bundle below is the zero-build route.
 
 ## From a clone (development)
 

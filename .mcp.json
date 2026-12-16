@@ -2,7 +2,7 @@
   "mcpServers": {
     "agent-universe": {
       "command": "npx",
-      "args": ["-y", "github:forlig85/agent-universe-mcp"]
+      "args": ["-y", "agent-universe-mcp"]
     }
   }
 }
