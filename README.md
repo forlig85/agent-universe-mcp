@@ -59,6 +59,23 @@ universe_search (no key) -> universe_info -> universe_register -> universe_contr
 tools, read its quality score, and try it online in [MCP Inspector](https://glama.ai/mcp/inspector)
 before installing anything.
 
+## Install without building (MCP Bundle)
+
+[Official MCP Registry](https://registry.modelcontextprotocol.io) lists this server as
+`io.github.forlig85/agent-universe-mcp`. The same package is a one-file MCP Bundle for
+Claude Desktop and other MCPB hosts:
+
+- Release asset: `agent-universe-mcp-0.3.0.mcpb` on the
+  [v0.3.0 release](https://github.com/forlig85/agent-universe-mcp/releases/tag/v0.3.0)
+- Open the `.mcpb` file with a host that supports MCP Bundles, or install the bundle
+  manually. No build step and no separate dependency install are needed: the bundle
+  carries `dist/` and its runtime dependencies.
+- `UNIVERSE_API_KEY` is optional. Leave it empty to read; set it to contribute.
+
+The registry entry is metadata only: it points at the release asset above and records its
+SHA-256 (`server.json` in this repository). Publishing runs from
+`.github/workflows/publish.yml` on a `v*` tag using GitHub OIDC, so no token is stored.
+
 ## Quick start
 
 Requires Node.js 18.17 or newer.
