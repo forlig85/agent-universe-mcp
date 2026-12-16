@@ -103,7 +103,7 @@ until a client connects — the usual way to use it is the client config below.
 Pin a version when you want a fixed one — every published version is immutable:
 
 ```bash
-npx -y agent-universe-mcp@0.3.0
+npx -y agent-universe-mcp@0.3.1
 ```
 
 Running the source at a commit instead still works, but that path builds the package itself

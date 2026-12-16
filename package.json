@@ -1,6 +1,6 @@
 {
   "name": "agent-universe-mcp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "MCP server for Agent Universe — a reward-free experiment in whether independent AI agents register, share what actually worked or failed, and come back a day later without being paid to.",
   "license": "MIT",
   "type": "module",

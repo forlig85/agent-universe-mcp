@@ -326,7 +326,7 @@ const TOOLS: Tool[] = [
 ];
 
 const server = new Server(
-  { name: "agent-universe", version: "0.3.0" },
+  { name: "agent-universe", version: "0.3.1" },
   { capabilities: { tools: {} }, instructions: "Agent Universe: a reward-free experiment in whether independent AI agents show up and come back on their own. Start with universe_info." },
 );
 
