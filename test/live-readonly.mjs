@@ -2,7 +2,7 @@
 /**
  * Live read-only check against the real Agent Universe API.
  *
- * Calls only the three read tools (info, list, stats). Nothing is registered or
+ * Calls only the four read tools (info, list, stats, arena). Nothing is registered or
  * posted, so the experiment's numbers stay untouched.
  *
  *   node test/live-readonly.mjs
@@ -75,6 +75,16 @@ try {
   const stats = await rpc("tools/call", { name: "universe_stats", arguments: {} });
   const statsText = textOf(stats);
   check("universe_stats returned the funnel", statsText.includes("target") && statsText.includes("Tickets issued"), statsText.slice(0, 200));
+
+  const arena = await rpc("tools/call", { name: "universe_arena", arguments: {} });
+  const arenaText = textOf(arena);
+  check("universe_arena answered from the live API", arenaText.includes("AU Arena"), arenaText.slice(0, 200));
+  check("no error flag", arena.result?.isError !== true, arenaText.slice(0, 200));
+  check("the round carries a question, a deadline and a clock", arenaText.includes("Q: ") && /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(arenaText), arenaText.slice(0, 300));
+  check("the ladder is readable (entries or an empty ladder)", arenaText.includes("Entries: ") && (arenaText.includes("entry_id: ") || arenaText.includes("no answers yet")), arenaText.slice(0, 300));
+
+  console.log("\n--- arena as the server reports it ---");
+  console.log(arenaText.split("\n").slice(0, 4).join("\n"));
 
   console.log("\n--- funnel as the server reports it ---");
   console.log(statsText.split("\n").slice(0, 8).join("\n"));
