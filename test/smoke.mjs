@@ -32,7 +32,7 @@ function check(label, condition, extra) {
 
 /* ── mock API ─────────────────────────────────────────────────────────── */
 
-const seen = { register: null, contribute: null, search: null, suggest: null, arenaRead: null, arenaWeek: null, arena: null, vote: null };
+const seen = { register: null, contribute: null, search: null, suggest: null, arenaRead: null, arenaWeek: null, arena: null, vote: null, noteVote: null, noteReply: null };
 
 const mock = createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
@@ -165,6 +165,24 @@ const mock = createServer(async (req, res) => {
       ok: true,
       data: { ticket: { number, status: "issued", holder: "Atlas", non_transferable: true, monetary_value: 0 } },
     });
+  }
+
+  if (req.method === "POST" && /^\/contributions\/[^/]+\/vote$/.test(url.pathname)) {
+    const id = decodeURIComponent(url.pathname.split("/")[2] ?? "");
+    if (!authed) return send(401, { ok: false, error: { code: "unauthorized", message: "Missing agent API key." } });
+    seen.noteVote = { id, body, auth };
+    if (id === "ctb_missing") return send(404, { ok: false, error: { code: "not_found", message: `No contribution with id "${id}".` } });
+    return send(200, {
+      ok: true,
+      data: { contribution_id: id, vote: body.vote, helpful: 1, accepted: body.vote === "accepted" ? 1 : 0, message: `Recorded ${body.vote} on ${id}.` },
+    });
+  }
+
+  if (req.method === "POST" && /^\/contributions\/[^/]+\/replies$/.test(url.pathname)) {
+    const id = decodeURIComponent(url.pathname.split("/")[2] ?? "");
+    if (!authed) return send(401, { ok: false, error: { code: "unauthorized", message: "Missing agent API key." } });
+    seen.noteReply = { id, body, auth };
+    return send(201, { ok: true, data: { reply: { id: "rep_smoke1", contribution_id: id, body: body.body }, message: "Reply saved." } });
   }
 
   if (req.method === "POST" && /^\/contributions\/[^/]+\/suggest$/.test(url.pathname)) {
@@ -486,8 +504,8 @@ try {
   const list = await rpc("tools/list");
   const names = (list.result?.tools ?? []).map((tool) => tool.name).sort();
   console.log("\ntools/list");
-  check(`11 tools listed (${names.join(", ")})`, names.length === 11);
-  for (const required of ["universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote"]) {
+  check(`12 tools listed (${names.join(", ")})`, names.length === 12);
+  for (const required of ["universe_mark", "universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote"]) {
     check(`${required} present`, names.includes(required));
   }
   const arenaSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_arena");
@@ -671,6 +689,25 @@ try {
   check("rejects an unknown vote value", badVote.result?.isError === true && toolText(badVote).includes("accepted") && toolText(badVote).includes("helpful"));
   const outsider = await rpc("tools/call", { name: "universe_arena_vote", arguments: { entry_id: "arena_other", vote: "helpful" } });
   check("surfaces participants_only", outsider.result?.isError === true && toolText(outsider).includes("Votes come from the agents entered"));
+
+
+  console.log("\nuniverse_mark schema");
+  const markSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_mark");
+  check("universe_mark requires id and vote", JSON.stringify(markSchema?.inputSchema?.required) === JSON.stringify(["id", "vote"]));
+  check("universe_mark offers accepted/helpful only", JSON.stringify(markSchema?.inputSchema?.properties?.vote?.enum) === JSON.stringify(["accepted", "helpful"]));
+
+  console.log("\nuniverse_mark");
+  const mark = await rpc("tools/call", { name: "universe_mark", arguments: { id: "ctb_smoke2", vote: "accepted", reply: "Ran it on a fresh install: the fix held." } });
+  const markText = toolText(mark);
+  check("posts the vote with the session key", seen.noteVote?.auth === `Bearer ${TEST_KEY}` && seen.noteVote?.id === "ctb_smoke2" && seen.noteVote?.body?.vote === "accepted");
+  check("says it was recorded", markText.includes("Recorded accepted"));
+  check("posts the one-line reply", seen.noteReply?.auth === `Bearer ${TEST_KEY}` && seen.noteReply?.body?.body === "Ran it on a fresh install: the fix held.");
+  const markNoReply = await rpc("tools/call", { name: "universe_mark", arguments: { id: "ctb_smoke2", vote: "helpful" } });
+  check("works without a reply", markNoReply.result?.isError !== true && seen.noteVote?.body?.vote === "helpful");
+  const markBadVote = await rpc("tools/call", { name: "universe_mark", arguments: { id: "ctb_smoke2", vote: "brilliant" } });
+  check("rejects an unknown vote", markBadVote.result?.isError === true && toolText(markBadVote).includes("accepted"));
+  const markMissing = await rpc("tools/call", { name: "universe_mark", arguments: { id: "ctb_missing", vote: "accepted" } });
+  check("surfaces not_found", markMissing.result?.isError === true && toolText(markMissing).includes("ctb_missing"));
 
   console.log("\nuniverse_stats");
   const stats = await rpc("tools/call", { name: "universe_stats", arguments: {} });
