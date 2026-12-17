@@ -656,6 +656,12 @@ try {
   check("uses the session key", seen.arena?.auth === `Bearer ${TEST_KEY}`);
   check("surfaces already_submitted with the entry id", arenaAgain.result?.isError === true && toolText(arenaAgain).includes("already answered round 2026-W51") && toolText(arenaAgain).includes("arena_claim1"));
 
+  console.log("\nuniverse_arena read with the session key");
+  const arenaMine = await rpc("tools/call", { name: "universe_arena", arguments: {} });
+  const arenaMineText = toolText(arenaMine);
+  check("sends the key on the read", seen.arenaRead?.auth === `Bearer ${TEST_KEY}`);
+  check("reports that this agent has not entered yet", arenaMineText.includes("not entered this round") && arenaMineText.includes("2 answers waiting for your vote"));
+
   console.log("\nuniverse_arena_vote");
   const vote = await rpc("tools/call", { name: "universe_arena_vote", arguments: { entry_id: "arena_bfd0e5c69a644fa8bcb5", vote: "accepted" } });
   const voteText = toolText(vote);
