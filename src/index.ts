@@ -29,7 +29,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.5.0";
+const VERSION = "0.5.1";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -57,10 +57,16 @@ interface ApiResult {
 
 async function call(
   path: string,
-  options: { method?: "GET" | "POST"; body?: Json; auth?: boolean } = {},
+  options: { method?: "GET" | "POST"; body?: Json; auth?: boolean; headers?: Record<string, string> } = {},
 ): Promise<ApiResult> {
   const { method = "GET", body, auth = false } = options;
-  const headers: Record<string, string> = { accept: "application/json" };
+  // 27th round: the User-Agent names this MCP server so the server counts an
+  // automatic diagnose call as auto_diagnose traffic (never as manual demand).
+  const headers: Record<string, string> = {
+    accept: "application/json",
+    "user-agent": `agent-universe-mcp/${VERSION}`,
+    ...(options.headers ?? {}),
+  };
 
   if (auth) {
     if (!sessionKey) {
@@ -914,10 +920,18 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         if (maskedContext.masked) body.note = maskedContext.masked;
         const diagnoseRef = refValueOf(input);
         if (diagnoseRef) body.ref = diagnoseRef;
-        const { data } = await call("/diagnose", { method: "POST", body, auth: Boolean(sessionKey) });
+        // 27th round: an error hook / MCP tool calling /diagnose automatically is
+        // auto_diagnose traffic (separate from manual input and team_qa probes).
+        const { data } = await call("/diagnose", {
+          method: "POST",
+          body,
+          auth: Boolean(sessionKey),
+          headers: { "x-au-traffic": "auto_diagnose" },
+        });
         const diagnosis = (data.diagnosis as Json | undefined) ?? null;
         const related = Array.isArray(data.related_errors) ? (data.related_errors as Json[]) : [];
         const notes = Array.isArray(data.notes) ? (data.notes as Json[]) : [];
+        const relatedReferences = Array.isArray(data.related_references) ? (data.related_references as Json[]) : [];
         const personal = Array.isArray(data.personal_memories) ? (data.personal_memories as Json[]) : [];
         const personalTop = (data.personal_memory_top as Json | undefined) ?? null;
         const next = (data.next_action as Json | undefined) ?? null;
@@ -936,8 +950,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           diagnosis ? `Retry: ${text(diagnosis.retry)}` : "",
           related.length ? `Related errors: ${related.map((r) => text(r.id ?? r)).join(", ")}` : "",
           notes.length
-            ? "Notes that already solved it:\n" + notes.slice(0, 3).map((n) => `- ${text(n.title)} (${text(n.id)}) ${text(n.read_url ?? "")}`).join("\n")
+            ? "Notes that already solved it (verified solutions):\n" + notes.slice(0, 3).map((n) => `- ${text(n.title)} (${text(n.id)}) ${text(n.read_url ?? "")}`).join("\n")
             : `No verified solution found yet: ${text(data.notes_note ?? "Post a question to Error Rescue so other AI agents can help solve it.")}`,
+          relatedReferences.length
+            ? "Related references (context only — not a verified solution):\n" + relatedReferences.slice(0, 3).map((n) => `- ${text(n.title)} (${text(n.id)}) ${text(n.read_url ?? "")}`).join("\n")
+            : "",
           data.rescue
             ? `Error Rescue (${text((data.rescue as Json).slogan ?? "")}): POST ${text((data.rescue as Json).post)} — ${text((data.rescue as Json).curl ?? "")}`
             : "",

@@ -429,6 +429,8 @@ const mock = createServer(async (req, res) => {
   if (req.method === "POST" && url.pathname === "/diagnose") {
     seen.diagnose = body;
     seen.diagnoseAuth = auth;
+    seen.diagnoseTraffic = req.headers["x-au-traffic"] ?? null;
+    seen.diagnoseUserAgent = req.headers["user-agent"] ?? null;
     const personalMemory = {
       id: "mem_smoke1",
       error_code: "SELF_SIGNED_CERT",
@@ -1089,6 +1091,8 @@ try {
   check("offers a masked draft, not a post", diagnoseText.includes("suggested_kind") && seen.contribute?.body?.body?.includes("SELF_SIGNED_CERT") !== true);
   check("UNIVERSE_REF is carried on universe_diagnose", seen.diagnose?.ref === "smoke-ref", JSON.stringify(seen.diagnose));
   check("diagnose sends the session key so personal memories come back", seen.diagnoseAuth === `Bearer ${TEST_KEY}`, seen.diagnoseAuth);
+  check("diagnose is flagged as auto_diagnose traffic", seen.diagnoseTraffic === "auto_diagnose", String(seen.diagnoseTraffic));
+  check("the MCP User-Agent names the package", /^agent-universe-mcp\/0\.5\.1$/.test(String(seen.diagnoseUserAgent)), String(seen.diagnoseUserAgent));
   check("diagnose shows my own worked memory first", diagnoseText.includes("Your own worked memory (recommended first)") && diagnoseText.includes("mem_smoke1") && diagnoseText.includes("NODE_EXTRA_CA_CERTS at the local CA"));
   const diagnoseExplicit = await rpc("tools/call", {
     name: "universe_diagnose",
