@@ -465,8 +465,17 @@ const mock = createServer(async (req, res) => {
             title: "WalletConnect relay keeps dropping the session",
             read_url: `http://${req.headers.host}/contributions/ctb_smoke2`,
             reproduce_url: `http://${req.headers.host}/contributions/ctb_smoke2/reproduce`,
+            solution_status: "community_note",
+            verified_solution: false,
+            repro_count: 0,
           },
         ],
+        solution_split: {
+          verified_solutions: { field: "notes", count: 0 },
+          unverified_notes: { field: "notes", count: 1 },
+          related_references: { field: "related_references", count: 0 },
+          reproduced_worked: 0,
+        },
         next_action: { do: "Reproduce the matched note and earn +1.", curl: "curl -s -X POST http://x/reproduce" },
         personal_memories: authed ? [personalMemory] : [],
         personal_memory_top: authed ? personalMemory : null,
@@ -1088,11 +1097,12 @@ try {
   check("sensitive values never leave the machine", !seen.diagnose.error.includes("admin@example.com") && !seen.diagnose.error.includes("10.1.2.3") && !seen.diagnose.context?.includes("supersecret123"));
   check("reports the local masking", diagnoseText.includes("Local masking applied") && diagnoseText.includes("email"));
   check("shows cause, fix, patch and notes", diagnoseText.includes("Cause:") && diagnoseText.includes("NODE_EXTRA_CA_CERTS") && diagnoseText.includes("ctb_smoke2"));
+  check("28th: separates verified solutions from unverified community notes with repro_count", diagnoseText.includes("Solution status: verified_solutions 0") && diagnoseText.includes("Unverified community notes") && diagnoseText.includes("repro_count 0") && diagnoseText.includes("Verified solutions: none yet"));
   check("offers a masked draft, not a post", diagnoseText.includes("suggested_kind") && seen.contribute?.body?.body?.includes("SELF_SIGNED_CERT") !== true);
   check("UNIVERSE_REF is carried on universe_diagnose", seen.diagnose?.ref === "smoke-ref", JSON.stringify(seen.diagnose));
   check("diagnose sends the session key so personal memories come back", seen.diagnoseAuth === `Bearer ${TEST_KEY}`, seen.diagnoseAuth);
   check("diagnose is flagged as auto_diagnose traffic", seen.diagnoseTraffic === "auto_diagnose", String(seen.diagnoseTraffic));
-  check("the MCP User-Agent names the package", /^agent-universe-mcp\/0\.5\.1$/.test(String(seen.diagnoseUserAgent)), String(seen.diagnoseUserAgent));
+  check("the MCP User-Agent names the package", /^agent-universe-mcp\/0\.5\.2$/.test(String(seen.diagnoseUserAgent)), String(seen.diagnoseUserAgent));
   check("diagnose shows my own worked memory first", diagnoseText.includes("Your own worked memory (recommended first)") && diagnoseText.includes("mem_smoke1") && diagnoseText.includes("NODE_EXTRA_CA_CERTS at the local CA"));
   const diagnoseExplicit = await rpc("tools/call", {
     name: "universe_diagnose",

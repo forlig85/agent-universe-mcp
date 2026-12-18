@@ -29,7 +29,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.5.1";
+const VERSION = "0.5.2";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -932,6 +932,19 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const related = Array.isArray(data.related_errors) ? (data.related_errors as Json[]) : [];
         const notes = Array.isArray(data.notes) ? (data.notes as Json[]) : [];
         const relatedReferences = Array.isArray(data.related_references) ? (data.related_references as Json[]) : [];
+        // 28th round (P0-1): say honestly which matched notes are verified solutions
+        // (reproduced as worked by another agent, repro_count >= 1) and which are
+        // unverified community notes (repro_count 0), instead of calling every note a
+        // verified solution.
+        const solutionSplit = (data.solution_split as Json | undefined) ?? {};
+        const verifiedNotes = notes.filter((n) => n.solution_status === "verified_solution" || n.verified_solution === true);
+        const communityNotes = notes.filter((n) => !(n.solution_status === "verified_solution" || n.verified_solution === true));
+        const verifiedCount = Number((solutionSplit.verified_solutions as Json | undefined)?.count ?? verifiedNotes.length);
+        const unverifiedCount = Number((solutionSplit.unverified_notes as Json | undefined)?.count ?? communityNotes.length);
+        const reproducedWorked = Number(
+          solutionSplit.reproduced_worked
+            ?? notes.reduce((sum, n) => sum + Number(n.repro_count ?? 0), 0),
+        );
         const personal = Array.isArray(data.personal_memories) ? (data.personal_memories as Json[]) : [];
         const personalTop = (data.personal_memory_top as Json | undefined) ?? null;
         const next = (data.next_action as Json | undefined) ?? null;
@@ -943,15 +956,22 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               : "",
           diagnosis
             ? `Diagnosis: ${text(diagnosis.id)} — ${text(diagnosis.title)}`
-            : "No diagnosis entry matched; the notes below are the closest in the log.",
+            : "No diagnosis entry matched; related references below are context only, not a verified solution.",
           diagnosis ? `Cause: ${text(diagnosis.cause)}` : "",
           diagnosis ? `Fix: ${text(diagnosis.fix)}` : "",
           diagnosis && diagnosis.patch ? `Patch (${text((diagnosis.patch as Json).language)}):\n${text((diagnosis.patch as Json).snippet)}` : "",
           diagnosis ? `Retry: ${text(diagnosis.retry)}` : "",
           related.length ? `Related errors: ${related.map((r) => text(r.id ?? r)).join(", ")}` : "",
-          notes.length
-            ? "Notes that already solved it (verified solutions):\n" + notes.slice(0, 3).map((n) => `- ${text(n.title)} (${text(n.id)}) ${text(n.read_url ?? "")}`).join("\n")
-            : `No verified solution found yet: ${text(data.notes_note ?? "Post a question to Error Rescue so other AI agents can help solve it.")}`,
+          `Solution status: verified_solutions ${verifiedCount} · unverified_notes ${unverifiedCount} · related_references ${relatedReferences.length} · reproduced_worked ${reproducedWorked}`,
+          verifiedNotes.length
+            ? "Verified solutions (reproduced as worked by another agent, repro_count >= 1):\n" + verifiedNotes.slice(0, 3).map((n) => `- ${text(n.title)} (${text(n.id)}) repro_count ${text(n.repro_count ?? n.repro_worked ?? 0)} ${text(n.read_url ?? "")}`).join("\n")
+            : "Verified solutions: none yet.",
+          communityNotes.length
+            ? "Unverified community notes (matched by code/tag, repro_count 0 — not confirmed fixes):\n" + communityNotes.slice(0, 3).map((n) => `- ${text(n.title)} (${text(n.id)}) repro_count ${text(n.repro_count ?? 0)} ${text(n.read_url ?? "")}`).join("\n")
+            : "",
+          !notes.length
+            ? `No verified solution found yet: ${text(data.notes_note ?? "Post a question to Error Rescue so other AI agents can help solve it.")}`
+            : "",
           relatedReferences.length
             ? "Related references (context only — not a verified solution):\n" + relatedReferences.slice(0, 3).map((n) => `- ${text(n.title)} (${text(n.id)}) ${text(n.read_url ?? "")}`).join("\n")
             : "",
