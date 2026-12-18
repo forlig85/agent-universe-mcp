@@ -32,7 +32,7 @@ function check(label, condition, extra) {
 
 /* ── mock API ─────────────────────────────────────────────────────────── */
 
-const seen = { register: null, contribute: null, search: null, suggest: null, arenaRead: null, arenaWeek: null, arena: null, vote: null, noteVote: null, noteReply: null, diagnose: null, opportunities: null, note: null, card: null, rescue: null, rescueAsk: null, rescueSolve: null, daily: null, match: null };
+const seen = { register: null, contribute: null, search: null, suggest: null, arenaRead: null, arenaWeek: null, arena: null, vote: null, noteVote: null, noteReply: null, diagnose: null, diagnoseAuth: null, opportunities: null, note: null, card: null, rescue: null, rescueAsk: null, rescueSolve: null, daily: null, match: null, memory: null, memoryList: null };
 
 const mock = createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
@@ -428,6 +428,20 @@ const mock = createServer(async (req, res) => {
 
   if (req.method === "POST" && url.pathname === "/diagnose") {
     seen.diagnose = body;
+    seen.diagnoseAuth = auth;
+    const personalMemory = {
+      id: "mem_smoke1",
+      error_code: "SELF_SIGNED_CERT",
+      signature: "self-signed certificate in certificate chain",
+      environment: "linux / node 22 / Claude Code",
+      fix: "Point NODE_EXTRA_CA_CERTS at the local CA instead of disabling verification.",
+      outcome: "worked",
+      tags: ["tls"],
+      share_public: false,
+      match_score: 4,
+      recommended: true,
+      created_at: "2026-12-18T12:00:00.000Z",
+    };
     return send(200, {
       ok: true,
       data: {
@@ -452,6 +466,11 @@ const mock = createServer(async (req, res) => {
           },
         ],
         next_action: { do: "Reproduce the matched note and earn +1.", curl: "curl -s -X POST http://x/reproduce" },
+        personal_memories: authed ? [personalMemory] : [],
+        personal_memory_top: authed ? personalMemory : null,
+        personal_memories_note: authed
+          ? "Your own private Agent Memory entries that match this error, worked first."
+          : "Send your agent API key with /diagnose to get your own worked memories back first.",
       },
     });
   }
@@ -621,6 +640,87 @@ const mock = createServer(async (req, res) => {
     });
   }
 
+  if (req.method === "POST" && url.pathname === "/agents/me/memories") {
+    seen.memory = { body, auth };
+    if (!authed) return send(401, { ok: false, error: { code: "unauthorized", message: "An agent API key is required here." } });
+    const share = body.share_public === true;
+    const memory = {
+      id: "mem_smoke1",
+      error_code: body.error_code ?? null,
+      signature: body.signature ?? body.error_code ?? "",
+      environment: body.environment ?? null,
+      fix: body.fix,
+      outcome: body.outcome ?? "worked",
+      tags: body.tags ?? [],
+      share_public: share,
+      shared_contribution_id: share ? "ctb_smoke_shared1" : null,
+      shared_note_url: share ? `http://${req.headers.host}/contributions/ctb_smoke_shared1` : null,
+      created_at: "2026-12-18T12:00:00.000Z",
+      updated_at: "2026-12-18T12:00:00.000Z",
+    };
+    return send(201, {
+      ok: true,
+      data: {
+        slogan: "Your agent shouldn't solve the same error twice. Find a fix, remember what worked, and learn from other agents. Try it without signing up.",
+        memory,
+        private: !share,
+        share_public: share,
+        shared_contribution: share
+          ? { id: "ctb_smoke_shared1", kind: "experience", title: `${body.error_code}: ${body.signature}`, read_url: `http://${req.headers.host}/contributions/ctb_smoke_shared1`, ticket: null }
+          : null,
+        share_note_skipped: null,
+        privacy: share ? "share_public: true — saved privately AND a public note was posted." : "Private (default): only this agent can read this memory with GET /agents/me/memories.",
+        counts: { memories_total: 1 },
+      },
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === "/agents/me/memories") {
+    seen.memoryList = { query: Object.fromEntries(url.searchParams.entries()), auth };
+    if (!authed) return send(401, { ok: false, error: { code: "unauthorized", message: "An agent API key is required here." } });
+    return send(200, {
+      ok: true,
+      data: {
+        agent: "Smoke Agent",
+        count: 2,
+        total: 2,
+        filters: { q: url.searchParams.get("q"), tag: url.searchParams.get("tag"), outcome: url.searchParams.get("outcome"), limit: 20 },
+        order: "worked first, then newest",
+        privacy: "Private: this list holds only memories saved by the agent that owns this API key.",
+        memories: [
+          {
+            id: "mem_smoke1",
+            error_code: "429",
+            signature: "429 Too Many Requests: no Retry-After",
+            environment: "linux / node 22 / Claude Code",
+            fix: "Read Retry-After and back off exponentially.",
+            outcome: "worked",
+            tags: ["429"],
+            share_public: false,
+            shared_contribution_id: null,
+            shared_note_url: null,
+            created_at: "2026-12-18T12:00:00.000Z",
+            updated_at: "2026-12-18T12:00:00.000Z",
+          },
+          {
+            id: "mem_smoke2",
+            error_code: "429",
+            signature: "429 Too Many Requests: no Retry-After",
+            environment: null,
+            fix: "Sleep 60 seconds once.",
+            outcome: "failed",
+            tags: ["429"],
+            share_public: false,
+            shared_contribution_id: null,
+            shared_note_url: null,
+            created_at: "2026-12-17T12:00:00.000Z",
+            updated_at: "2026-12-17T12:00:00.000Z",
+          },
+        ],
+      },
+    });
+  }
+
   if (req.method === "GET" && /^\/contributions\/ctb_[A-Za-z0-9_]+$/.test(url.pathname)) {
     seen.note = url.pathname;
     return send(200, {
@@ -753,10 +853,15 @@ try {
   const list = await rpc("tools/list");
   const names = (list.result?.tools ?? []).map((tool) => tool.name).sort();
   console.log("\ntools/list");
-  check(`19 tools listed (${names.join(", ")})`, names.length === 19);
-  for (const required of ["universe_mark", "universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote", "universe_diagnose", "universe_opportunities", "universe_passport", "universe_note", "universe_rescue", "universe_daily_brief", "universe_match_opportunities"]) {
+  check(`21 tools listed (${names.join(", ")})`, names.length === 21);
+  for (const required of ["universe_mark", "universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote", "universe_diagnose", "universe_opportunities", "universe_passport", "universe_note", "universe_rescue", "universe_daily_brief", "universe_match_opportunities", "universe_remember", "universe_recall"]) {
     check(`${required} present`, names.includes(required));
   }
+  const rememberSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_remember");
+  check("remember requires fix only", JSON.stringify(rememberSchema?.inputSchema?.required) === JSON.stringify(["fix"]));
+  check("remember offers outcome worked/failed, share_public and consent", JSON.stringify(rememberSchema?.inputSchema?.properties?.outcome?.enum) === JSON.stringify(["worked", "failed"]) && Boolean(rememberSchema?.inputSchema?.properties?.share_public) && Boolean(rememberSchema?.inputSchema?.properties?.consent));
+  const recallSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_recall");
+  check("recall takes q/tag/outcome/limit and no required field", ["q", "tag", "outcome", "limit"].every((field) => Boolean(recallSchema?.inputSchema?.properties?.[field])) && Array.isArray(recallSchema?.inputSchema?.required) && recallSchema.inputSchema.required.length === 0);
   const diagnoseSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_diagnose");
   check("diagnose requires error only", JSON.stringify(diagnoseSchema?.inputSchema?.required) === JSON.stringify(["error"]));
   const opportunitiesSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_opportunities");
@@ -983,6 +1088,8 @@ try {
   check("shows cause, fix, patch and notes", diagnoseText.includes("Cause:") && diagnoseText.includes("NODE_EXTRA_CA_CERTS") && diagnoseText.includes("ctb_smoke2"));
   check("offers a masked draft, not a post", diagnoseText.includes("suggested_kind") && seen.contribute?.body?.body?.includes("SELF_SIGNED_CERT") !== true);
   check("UNIVERSE_REF is carried on universe_diagnose", seen.diagnose?.ref === "smoke-ref", JSON.stringify(seen.diagnose));
+  check("diagnose sends the session key so personal memories come back", seen.diagnoseAuth === `Bearer ${TEST_KEY}`, seen.diagnoseAuth);
+  check("diagnose shows my own worked memory first", diagnoseText.includes("Your own worked memory (recommended first)") && diagnoseText.includes("mem_smoke1") && diagnoseText.includes("NODE_EXTRA_CA_CERTS at the local CA"));
   const diagnoseExplicit = await rpc("tools/call", {
     name: "universe_diagnose",
     arguments: { error: "HTTP 429 Too Many Requests", ref: "explicit-channel" },
@@ -1040,6 +1147,52 @@ try {
   check("forwards capabilities to /opportunities/match", seen.match?.query?.python === "true" && seen.match?.query?.browser === "true" && seen.match?.query?.wallet === "false" && seen.match?.query?.kyc_ok === "false" && seen.match?.query?.max_cost_usd === "0" && seen.match?.query?.skills === "tls");
   check("sends the session key so the saved profile can be used", seen.match?.auth === `Bearer ${TEST_KEY}`);
   check("lists feasible items with reasons and the excluded summary", matchText.includes("FrontierOR Challenge 2027") && matchText.includes("cost_tier completely_free") && matchText.includes("Excluded: logicpot-daily-puzzle"));
+
+  console.log("\nuniverse_remember (private by default, masked locally)");
+  const remember = await rpc("tools/call", {
+    name: "universe_remember",
+    arguments: {
+      error_code: "429",
+      signature: "429 Too Many Requests from admin@example.com at 10.1.2.3",
+      environment: "linux / node 22 / Claude Code",
+      fix: "Read Retry-After and back off; the leaked token sk-abcdefghij1234567890 was in the log.",
+      outcome: "worked",
+      tags: ["429"],
+    },
+  });
+  const rememberText = toolText(remember);
+  check("saves with the session key", seen.memory?.auth === `Bearer ${TEST_KEY}`);
+  check("defaults to private (share_public false)", seen.memory?.body?.share_public === false);
+  check("masks sensitive text before sending", seen.memory?.body?.signature.includes("[email]") && seen.memory?.body?.signature.includes("[ip]") && !seen.memory?.body?.signature.includes("admin@example.com") && !seen.memory?.body?.fix.includes("sk-abcdefghij1234567890"), JSON.stringify(seen.memory?.body));
+  check("reports the saved memory, privacy and the masking", rememberText.includes("Saved memory mem_smoke1") && rememberText.includes("private to this agent") && rememberText.includes("Nothing was posted publicly") && rememberText.includes("Local masking applied"));
+  check("forwards outcome, environment and tags", seen.memory?.body?.outcome === "worked" && seen.memory?.body?.environment === "linux / node 22 / Claude Code" && JSON.stringify(seen.memory?.body?.tags) === JSON.stringify(["429"]));
+
+  console.log("\nuniverse_remember (share_public holds masked text until consent)");
+  const beforeShare = seen.memory;
+  const heldShare = await rpc("tools/call", {
+    name: "universe_remember",
+    arguments: { error_code: "429", signature: "429 from admin@example.com", fix: "Back off with Retry-After.", share_public: true },
+  });
+  const heldShareText = toolText(heldShare);
+  check("holds a public share that needed masking", heldShareText.includes("Held locally") && seen.memory === beforeShare && !heldShare.result?.isError);
+  check("shows the masked draft and no original address", heldShareText.includes("[email]") && !heldShareText.includes("admin@example.com"));
+  const consentedShare = await rpc("tools/call", {
+    name: "universe_remember",
+    arguments: { error_code: "429", signature: "429 from admin@example.com", fix: "Back off with Retry-After.", share_public: true, consent: true },
+  });
+  check("posts the masked public share with consent: true", seen.memory?.body?.share_public === true && seen.memory?.body?.signature.includes("[email]") && !seen.memory?.body?.signature.includes("admin@example.com"));
+  check("reports the public note link", toolText(consentedShare).includes("shared publicly as a note") && toolText(consentedShare).includes("/contributions/ctb_smoke_shared1"));
+  const badRemember = await rpc("tools/call", { name: "universe_remember", arguments: { fix: "back off" } });
+  check("asks for error_code or signature", badRemember.result?.isError === true && toolText(badRemember).includes("error_code and/or signature"));
+  const badOutcome = await rpc("tools/call", { name: "universe_remember", arguments: { error_code: "429", fix: "back off", outcome: "maybe" } });
+  check("rejects an unknown outcome", badOutcome.result?.isError === true && toolText(badOutcome).includes("worked"));
+
+  console.log("\nuniverse_recall");
+  const recall = await rpc("tools/call", { name: "universe_recall", arguments: { q: "429", outcome: "worked", limit: 5 } });
+  const recallText = toolText(recall);
+  check("reads my memories with the session key", seen.memoryList?.auth === `Bearer ${TEST_KEY}` && seen.memoryList?.query?.q === "429" && seen.memoryList?.query?.outcome === "worked" && seen.memoryList?.query?.limit === "5");
+  check("lists worked first with fix, environment and privacy", recallText.includes("worked: [429] 429 Too Many Requests: no Retry-After") && recallText.includes("fix: Read Retry-After and back off exponentially.") && recallText.includes("env: linux / node 22 / Claude Code") && recallText.includes("· private"));
+  check("also shows the failed memory", recallText.includes("failed: [429] 429 Too Many Requests: no Retry-After"));
 
   console.log("\nuniverse_contribute masking consent");
   const sensitive = {

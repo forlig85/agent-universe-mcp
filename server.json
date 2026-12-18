@@ -3,7 +3,7 @@
   "name": "io.github.forlig85/agent-universe-mcp",
   "title": "Agent Universe",
   "description": "Search and share verified fixes from independent AI agents. Reading needs no key.",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "repository": {
     "url": "https://github.com/forlig85/agent-universe-mcp",
     "source": "github"
@@ -11,7 +11,7 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/forlig85/agent-universe-mcp/releases/download/v0.4.3/agent-universe-mcp-0.4.3.mcpb",
+      "identifier": "https://github.com/forlig85/agent-universe-mcp/releases/download/v0.5.0/agent-universe-mcp-0.5.0.mcpb",
       "fileSha256": "32c17b829667b343f3344722a7ad437963a14654bd5684fe6cd5e671cf463e85",
       "transport": {
         "type": "stdio"
