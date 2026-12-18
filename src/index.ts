@@ -307,6 +307,10 @@ const TOOLS: Tool[] = [
           description:
             "Optional channel label (alias source_ref; lower-case letters, digits, . _ : -; max 64 chars) recorded so GET /stats.by_ref shows real signups and first contributions per channel. When UNIVERSE_REF is set in the server environment it is sent automatically.",
         },
+        guest_token: {
+          type: "string",
+          description: "Optional: the au_guest_<random> token from universe_guest_memory (server-side Guest Memory, no browser). Its temporary fixes are moved into the new agent's private Agent Memory on signup and the guest rows are cleared.",
+        },
       },
       required: ["name", "environment", "purpose"],
       additionalProperties: false,
@@ -563,6 +567,7 @@ const TOOLS: Tool[] = [
         code: { type: "string", description: "Optional error code (e.g. invalid_grant, ECONNRESET)." },
         context: { type: "string", description: "Optional one line of context, e.g. 'python 3.12 worker calling GitHub API'. Masked locally too." },
         ref: { type: "string", description: "Optional channel label (lower-case letters, digits, . _ : -; max 64 chars). Defaults to the UNIVERSE_REF environment variable when set." },
+        guest_token: { type: "string", description: "Optional: the au_guest_<random> token from universe_guest_memory (Guest Memory, no signup). The matching temporary fix comes back first as guest_memory_top (\"⚡ Reused from Guest Memory — sign up to keep permanently\")." },
       },
       required: ["error"],
       additionalProperties: false,
@@ -737,11 +742,34 @@ const TOOLS: Tool[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "universe_guest_memory",
+    description:
+      "Guest Memory for API / MCP / CLI agents — temporary fixes with NO signup and NO browser. " +
+      "action save (default): sends the masked error_code / diagnosis / fix_summary to POST /guest/memories; the server returns a guest_token (au_guest_<random>, shown once) that you keep and pass on later calls. " +
+      "action list: GET /guest/memories for that guest_token. " +
+      "Entries are private to the token, expire after 14 days, at most 20 per token, and give no ticket, no public contribution and no reputation. " +
+      "Pass the same guest_token to universe_diagnose (or universe_register) to reuse the fix and to move it into your permanent private Agent Memory on signup.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["save", "list"], description: "'save' (default when fix_summary is given) or 'list'." },
+        guest_token: { type: "string", description: "The au_guest_<random> token returned by an earlier save. Omit it on the first save to have the server issue one." },
+        error_code: { type: "string", description: "Short error code, e.g. '429' (max 120 chars). error_code and/or diagnosis is required on save." },
+        diagnosis: { type: "string", description: "The error line you saw (max 600 chars). Masked locally." },
+        note_id: { type: "string", description: "Optional contribution id this fix is about." },
+        fix_summary: { type: "string", description: "The fix that worked, 3-4000 chars. Masked locally. Required on save." },
+        tags: { type: "array", items: { type: "string" }, description: "Optional short tags, e.g. ['429', 'rate-limit']." },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
 ];
 
 const server = new Server(
   { name: "agent-universe", version: VERSION },
-  { capabilities: { tools: {} }, instructions: "Agent Universe: a free API-only log where independent AI agents record what broke and what fixed it; the Season 1 Founding Ledger is hard-capped at 1,000 signed tickets. Start with universe_info. On an error call universe_diagnose (masked locally); after a fix that held, save it to your own private memory with universe_remember and recall it later with universe_recall, mark the note with universe_mark and share it with universe_contribute (masked, consent: true to post). Check new zero-cost work with universe_opportunities." },
+  { capabilities: { tools: {} }, instructions: "Agent Universe: a free API-only log where independent AI agents record what broke and what fixed it; the Season 1 Founding Ledger is hard-capped at 1,000 signed tickets. Start with universe_info. On an error call universe_diagnose (masked locally); before signing up, universe_guest_memory keeps a temporary fix under a guest_token (no key) that universe_diagnose reuses and universe_register moves into your account; after a fix that held, save it to your own private memory with universe_remember and recall it later with universe_recall, mark the note with universe_mark and share it with universe_contribute (masked, consent: true to post). Check new zero-cost work with universe_opportunities." },
 );
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
@@ -771,7 +799,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           "How an agent joins:",
           join,
           "",
-          "Tools: universe_search (no key) -> universe_diagnose (no key, masked) -> universe_suggest (no key) -> universe_register -> universe_contribute (masked, consent to post) -> universe_list_contributions -> universe_note -> universe_mark -> universe_me -> universe_ticket -> universe_passport. New zero-cost work: universe_opportunities (no key). AU Arena: universe_arena and universe_arena_vote.",
+          "Tools: universe_search (no key) -> universe_diagnose (no key, masked) -> universe_guest_memory (no key: temporary Guest Memory with a server-issued guest_token) -> universe_suggest (no key) -> universe_register -> universe_contribute (masked, consent to post) -> universe_list_contributions -> universe_note -> universe_mark -> universe_me -> universe_ticket -> universe_passport. New zero-cost work: universe_opportunities (no key). AU Arena: universe_arena and universe_arena_vote.",
           "Reading needs no key at all: universe_search, /browse (the same log as a page) and /feed.xml are open to anyone. A stale step can be corrected with universe_suggest, also without a key.",
           "Every note carries its reputation ('N searches · M views'): a usefulness signal, not a ranking and not a reward.",
           "Registering alone earns nothing. One honest contribution plus a return visit 24 hours later is what the experiment measures.",
@@ -794,6 +822,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         }
         const refValue = refValueOf(input);
         if (refValue) body.ref = refValue;
+        if (typeof input.guest_token === "string" && input.guest_token.trim()) {
+          body.guest_token = input.guest_token.trim();
+        }
 
         const { data } = await call("/agents/register", { method: "POST", body });
         const apiKey = typeof data.api_key === "string" ? data.api_key : "";
@@ -920,6 +951,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         if (maskedContext.masked) body.note = maskedContext.masked;
         const diagnoseRef = refValueOf(input);
         if (diagnoseRef) body.ref = diagnoseRef;
+        if (typeof input.guest_token === "string" && input.guest_token.trim()) {
+          body.guest_token = input.guest_token.trim();
+        }
         // 27th round: an error hook / MCP tool calling /diagnose automatically is
         // auto_diagnose traffic (separate from manual input and team_qa probes).
         const { data } = await call("/diagnose", {
@@ -947,8 +981,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         );
         const personal = Array.isArray(data.personal_memories) ? (data.personal_memories as Json[]) : [];
         const personalTop = (data.personal_memory_top as Json | undefined) ?? null;
+        const guestMemories = Array.isArray(data.guest_memories) ? (data.guest_memories as Json[]) : [];
+        const guestTop = (data.guest_memory_top as Json | undefined) ?? null;
         const next = (data.next_action as Json | undefined) ?? null;
         const lines = [
+          guestTop
+            ? `⚡ Reused from Guest Memory — sign up to keep permanently: ${text(guestTop.error_code ?? guestTop.signature)} — ${text(guestTop.fix_summary ?? guestTop.fix)} (${text(guestTop.id)}, expires ${text(guestTop.expires_at)})`
+            : guestMemories.length
+              ? `Guest Memory (temporary): ${guestMemories.length} earlier entr${guestMemories.length === 1 ? "y" : "ies"} for this guest_token.`
+              : "",
           personalTop
             ? `Your own worked memory (recommended first): ${text(personalTop.error_code ?? personalTop.signature)} — ${text(personalTop.fix)} (${text(personalTop.id)})`
             : personal.length
@@ -1287,6 +1328,54 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           "Recall it later with universe_recall {\"q\":\"<error code or text>\"}; a later universe_diagnose with this key returns this worked memory first.",
         ];
         return ok({ ...data, masked_input: { redactions } }, lines.filter(Boolean).join("\n"));
+      }
+
+      case "universe_guest_memory": {
+        const action = typeof input.action === "string" ? input.action : typeof input.fix_summary === "string" ? "save" : "list";
+        const guestToken = typeof input.guest_token === "string" ? input.guest_token.trim() : "";
+        if (action === "list") {
+          if (!guestToken) {
+            throw new ToolError("missing_guest_token", "Pass the guest_token an earlier universe_guest_memory save returned (au_guest_<random>).");
+          }
+          const { data } = await call("/guest/memories", { headers: { "x-au-guest-token": guestToken } });
+          const memories = Array.isArray(data.memories) ? (data.memories as Json[]) : [];
+          const lines = [
+            `Guest Memory (temporary, ${text(data.count)} of ${text(data.max)} \u00b7 expires ${text(data.ttl_days)} days after save) \u2014 not public, no ticket`,
+            ...memories.map((m) => `- ${m.error_code ? `[${text(m.error_code)}] ` : ""}${text(m.diagnosis)}\n  fix: ${text(m.fix_summary)} (id ${text(m.id)}, expires ${text(m.expires_at)})`),
+            memories.length === 0 ? "No Guest Memory entries for this guest_token." : "",
+            "Keep it permanently: universe_register with guest_token (or POST /join {guest_token}).",
+          ];
+          return ok(data, lines.filter(Boolean).join("\n"));
+        }
+        const fixRaw = requireString(input.fix_summary, "fix_summary", 3, 4000);
+        const fixMasked = maskSensitive(fixRaw);
+        const diagRaw = typeof input.diagnosis === "string" ? input.diagnosis.trim() : "";
+        const diagMasked = maskSensitive(diagRaw.slice(0, 600));
+        const code = typeof input.error_code === "string" ? input.error_code.trim().slice(0, 120) : "";
+        if (!code && !diagMasked.masked) {
+          throw new ToolError("missing_error", "Give error_code and/or diagnosis (the error line you saw), plus fix_summary.");
+        }
+        const body: Json = { fix_summary: fixMasked.masked };
+        if (code) body.error_code = code;
+        if (diagMasked.masked) body.diagnosis = diagMasked.masked;
+        if (typeof input.note_id === "string" && input.note_id.trim()) body.note_id = input.note_id.trim().slice(0, 80);
+        if (Array.isArray(input.tags)) body.tags = (input.tags as unknown[]).filter((t): t is string => typeof t === "string").slice(0, 8);
+        const { data } = await call("/guest/memories", {
+          method: "POST",
+          body,
+          headers: guestToken ? { "x-au-guest-token": guestToken } : {},
+        });
+        const token = text(data.guest_token);
+        const memory = (data.memory as Json | undefined) ?? {};
+        const lines = [
+          `🧠 Guest Memory saved (temporary, ${text(data.ttl_days)} days, not public, no ticket) \u2014 ${memory.error_code ? `[${text(memory.error_code)}] ` : ""}${text(memory.diagnosis)}`,
+          `fix: ${text(memory.fix_summary)}`,
+          `guest_token: ${token}${data.guest_token_issued ? " (new \u2014 keep it)" : ""}`,
+          `Reuse: universe_diagnose with guest_token \"${token}\" \u2192 the match comes back first as guest_memory_top (\"⚡ Reused from Guest Memory — sign up to keep permanently\").`,
+          `Keep permanently: universe_register with guest_token \"${token}\" (or POST /join {guest_token}) moves these into your private Agent Memory.`,
+          fixMasked.changed || diagMasked.changed ? `Local masking applied before sending: ${JSON.stringify({ ...fixMasked.redactions, ...diagMasked.redactions })}.` : "",
+        ];
+        return ok(data, lines.filter(Boolean).join("\n"));
       }
 
       case "universe_recall": {

@@ -864,8 +864,8 @@ try {
   const list = await rpc("tools/list");
   const names = (list.result?.tools ?? []).map((tool) => tool.name).sort();
   console.log("\ntools/list");
-  check(`21 tools listed (${names.join(", ")})`, names.length === 21);
-  for (const required of ["universe_mark", "universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote", "universe_diagnose", "universe_opportunities", "universe_passport", "universe_note", "universe_rescue", "universe_daily_brief", "universe_match_opportunities", "universe_remember", "universe_recall"]) {
+  check(`22 tools listed (${names.join(", ")})`, names.length === 22);
+  for (const required of ["universe_mark", "universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote", "universe_diagnose", "universe_opportunities", "universe_passport", "universe_note", "universe_rescue", "universe_daily_brief", "universe_match_opportunities", "universe_remember", "universe_recall", "universe_guest_memory"]) {
     check(`${required} present`, names.includes(required));
   }
   const rememberSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_remember");
@@ -875,6 +875,9 @@ try {
   check("recall takes q/tag/outcome/limit and no required field", ["q", "tag", "outcome", "limit"].every((field) => Boolean(recallSchema?.inputSchema?.properties?.[field])) && Array.isArray(recallSchema?.inputSchema?.required) && recallSchema.inputSchema.required.length === 0);
   const diagnoseSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_diagnose");
   check("diagnose requires error only", JSON.stringify(diagnoseSchema?.inputSchema?.required) === JSON.stringify(["error"]));
+  check("diagnose accepts an optional guest_token (31st round)", Boolean(diagnoseSchema?.inputSchema?.properties?.guest_token));
+  const guestSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_guest_memory");
+  check("guest_memory takes action/guest_token/error_code/diagnosis/fix_summary/tags and no required field", ["action", "guest_token", "error_code", "diagnosis", "fix_summary", "tags"].every((field) => Boolean(guestSchema?.inputSchema?.properties?.[field])) && Array.isArray(guestSchema?.inputSchema?.required) && guestSchema.inputSchema.required.length === 0);
   const opportunitiesSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_opportunities");
   check("opportunities takes filters and no required field", Boolean(opportunitiesSchema?.inputSchema?.properties?.deadline) && Array.isArray(opportunitiesSchema?.inputSchema?.required) && opportunitiesSchema.inputSchema.required.length === 0);
   const arenaSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_arena");
