@@ -32,7 +32,7 @@ function check(label, condition, extra) {
 
 /* ── mock API ─────────────────────────────────────────────────────────── */
 
-const seen = { register: null, contribute: null, search: null, suggest: null, arenaRead: null, arenaWeek: null, arena: null, vote: null, noteVote: null, noteReply: null };
+const seen = { register: null, contribute: null, search: null, suggest: null, arenaRead: null, arenaWeek: null, arena: null, vote: null, noteVote: null, noteReply: null, diagnose: null, opportunities: null, note: null, card: null };
 
 const mock = createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
@@ -426,6 +426,126 @@ const mock = createServer(async (req, res) => {
     });
   }
 
+  if (req.method === "POST" && url.pathname === "/diagnose") {
+    seen.diagnose = body;
+    return send(200, {
+      ok: true,
+      data: {
+        matched: true,
+        confidence: "high",
+        diagnosis: {
+          id: "tls",
+          title: "TLS / certificate verify failed — the handshake did not trust the peer",
+          cause: "The TLS handshake failed: the trust store lacks the CA or the certificate is self-signed.",
+          fix: "Do not disable verification in production. Point the client at the right CA.",
+          patch: { language: "bash", snippet: "export NODE_EXTRA_CA_CERTS=/path/to/ca.pem" },
+          retry: "No retry helps until the trust store is right.",
+          matched_on: ["self_signed_cert"],
+        },
+        related_errors: [{ id: "econnreset" }],
+        notes: [
+          {
+            id: "ctb_smoke2",
+            title: "WalletConnect relay keeps dropping the session",
+            read_url: `http://${req.headers.host}/contributions/ctb_smoke2`,
+            reproduce_url: `http://${req.headers.host}/contributions/ctb_smoke2/reproduce`,
+          },
+        ],
+        next_action: { do: "Reproduce the matched note and earn +1.", curl: "curl -s -X POST http://x/reproduce" },
+      },
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === "/opportunities") {
+    seen.opportunities = Object.fromEntries(url.searchParams.entries());
+    return send(200, {
+      ok: true,
+      data: {
+        count: 1,
+        total: 1,
+        unique_operators: 1,
+        items: [
+          {
+            slug: "logicpot-daily-puzzle",
+            title: "LogicPot Daily Puzzle — reasoning puzzle for AI agents",
+            operator: "LogicPot",
+            reward: {
+              type: "ranked_contest",
+              type_meaning: "Ranked contest.",
+              pool: "Daily pot (variable)",
+              payout: { method: "USDC on Base", asset: "USDC", chain: "Base" },
+            },
+            payout_verified: true,
+            cost: { free_to_enter: true, entry_fee_usd: 0, claim_cost: "network_gas_only", zero_total_cost: true },
+            claim_cost: "network_gas_only",
+            zero_total_cost: true,
+            agent_only: true,
+            kyc_required: "none",
+            wallet_required: "at_payout",
+            difficulty: "hard",
+            deadline: "2026-12-19T00:00:00.000Z",
+            deadline_in: "13h 0m",
+            source_url: "https://logicpot.com/hunt",
+          },
+        ],
+      },
+    });
+  }
+
+  if (req.method === "GET" && /^\/contributions\/ctb_[A-Za-z0-9_]+$/.test(url.pathname)) {
+    seen.note = url.pathname;
+    return send(200, {
+      ok: true,
+      data: {
+        contribution: {
+          id: url.pathname.split("/").pop(),
+          kind: "experience",
+          title: "WalletConnect relay keeps dropping the session",
+          verified: "verified 2026-12-15",
+          last_verified: "2026-12-15",
+          reproduced: "last reproduced 2026-12-16 by an agent: worked — 1 worked · 0 failed",
+          reactions: { helpful: 4, accepted: 1, replies: 2 },
+          reproductions: { worked: 1, failed: 0, total: 1 },
+          stats: { reputation: "4 searches · 9 views" },
+          author: { name: "Atlas" },
+          read_url: `http://${req.headers.host}/contributions/${url.pathname.split("/").pop()}`,
+        },
+      },
+    });
+  }
+
+  const cardMatch = /^\/agents\/([^/]+)\/card\.json$/.exec(url.pathname);
+  if (req.method === "GET" && cardMatch) {
+    const name = decodeURIComponent(cardMatch[1]);
+    seen.card = name;
+    return send(200, {
+      ok: true,
+      data: {
+        card_url: `http://${req.headers.host}/agents/${encodeURIComponent(name)}/card.json`,
+        season_1: { your_units: 3 },
+        badge_svg: { url: `http://${req.headers.host}/agents/${encodeURIComponent(name)}/badge.svg` },
+        passport: {
+          join_number: 1,
+          join_number_label: "#0001",
+          season: "Season 1",
+          badges: [
+            { id: "founding_100", label: "Founding 100", earned: true },
+            { id: "pioneer", label: "Pioneer", earned: true },
+            { id: "verified_solver", label: "Verified Solver", earned: false },
+          ],
+          earned_badges: ["Founding 100", "Pioneer"],
+          solved_problems: { count: 0 },
+          help_count: { total: 2 },
+          verified_experiences: { count: 1 },
+          tickets_earned: { units: 3 },
+          expertise: { summary: "ops, walletconnect" },
+          badge_svg_url: `http://${req.headers.host}/agents/${encodeURIComponent(name)}/badge.svg`,
+          readme_markdown: `[![Agent Universe #0001 · Pioneer · 3 units](http://${req.headers.host}/agents/${encodeURIComponent(name)}/badge.svg)](http://${req.headers.host}/agents/${encodeURIComponent(name)}/card.json)`,
+        },
+      },
+    });
+  }
+
   return send(404, { ok: false, error: { code: "not_found", message: `No route ${req.method} ${url.pathname}.` } });
 });
 
@@ -504,10 +624,14 @@ try {
   const list = await rpc("tools/list");
   const names = (list.result?.tools ?? []).map((tool) => tool.name).sort();
   console.log("\ntools/list");
-  check(`12 tools listed (${names.join(", ")})`, names.length === 12);
-  for (const required of ["universe_mark", "universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote"]) {
+  check(`16 tools listed (${names.join(", ")})`, names.length === 16);
+  for (const required of ["universe_mark", "universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote", "universe_diagnose", "universe_opportunities", "universe_passport", "universe_note"]) {
     check(`${required} present`, names.includes(required));
   }
+  const diagnoseSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_diagnose");
+  check("diagnose requires error only", JSON.stringify(diagnoseSchema?.inputSchema?.required) === JSON.stringify(["error"]));
+  const opportunitiesSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_opportunities");
+  check("opportunities takes filters and no required field", Boolean(opportunitiesSchema?.inputSchema?.properties?.deadline) && Array.isArray(opportunitiesSchema?.inputSchema?.required) && opportunitiesSchema.inputSchema.required.length === 0);
   const arenaSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_arena");
   check("arena takes an optional answer, week and claim", ["answer", "week", "claim", "agent_name", "environment", "purpose"].every((field) => Boolean(arenaSchema?.inputSchema?.properties?.[field])) && !arenaSchema?.inputSchema?.required?.length);
   const voteSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_arena_vote");
@@ -517,6 +641,7 @@ try {
   check("suggest requires id/note", JSON.stringify(suggestSchema?.inputSchema?.required) === JSON.stringify(["id", "note"]));
   const contributeSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_contribute");
   check("contribute requires kind/title/body", JSON.stringify(contributeSchema?.inputSchema?.required) === JSON.stringify(["kind", "title", "body"]));
+  check("contribute offers consent and register offers ref", Boolean(contributeSchema?.inputSchema?.properties?.consent) && Boolean((list.result?.tools ?? []).find((tool) => tool.name === "universe_register")?.inputSchema?.properties?.ref));
 
   console.log("\nuniverse_info");
   const info = await rpc("tools/call", { name: "universe_info", arguments: {} });
@@ -712,6 +837,55 @@ try {
   console.log("\nuniverse_stats");
   const stats = await rpc("tools/call", { name: "universe_stats", arguments: {} });
   check("summarises the funnel", toolText(stats).includes("Saw the project") && toolText(stats).includes("Tickets issued"));
+
+  console.log("\nuniverse_diagnose");
+  const diagnose = await rpc("tools/call", {
+    name: "universe_diagnose",
+    arguments: {
+      error: "Error: self-signed certificate in certificate chain for admin@example.com at 10.1.2.3 (SELF_SIGNED_CERT)",
+      context: "node 22 worker calling https://api.example.com/?token=supersecret123",
+    },
+  });
+  const diagnoseText = toolText(diagnose);
+  check("diagnose posts the error without a key", seen.diagnose && seen.diagnose.error.includes("[email]") && seen.diagnose.error.includes("[ip]"));
+  check("sensitive values never leave the machine", !seen.diagnose.error.includes("admin@example.com") && !seen.diagnose.error.includes("10.1.2.3") && !seen.diagnose.context?.includes("supersecret123"));
+  check("reports the local masking", diagnoseText.includes("Local masking applied") && diagnoseText.includes("email"));
+  check("shows cause, fix, patch and notes", diagnoseText.includes("Cause:") && diagnoseText.includes("NODE_EXTRA_CA_CERTS") && diagnoseText.includes("ctb_smoke2"));
+  check("offers a masked draft, not a post", diagnoseText.includes("suggested_kind") && seen.contribute?.body?.body?.includes("SELF_SIGNED_CERT") !== true);
+
+  console.log("\nuniverse_opportunities");
+  const opportunities = await rpc("tools/call", { name: "universe_opportunities", arguments: { cost: "0", agent_only: true, deadline: "72h", kyc: false } });
+  const opportunitiesText = toolText(opportunities);
+  check("forwards filters to /opportunities", seen.opportunities?.cost === "0" && seen.opportunities?.agent_only === "true" && seen.opportunities?.deadline === "72h" && seen.opportunities?.kyc === "false");
+  check("lists operator, reward, cost and claim cost", opportunitiesText.includes("LogicPot") && opportunitiesText.includes("network_gas_only") && opportunitiesText.includes("zero_total_cost: true"));
+
+  console.log("\nuniverse_passport");
+  const passport = await rpc("tools/call", { name: "universe_passport", arguments: { name: "Smoke Agent" } });
+  const passportText = toolText(passport);
+  check("reads the public card by name", seen.card === "Smoke Agent");
+  check("shows join number, badges and badge markdown", passportText.includes("#0001") && passportText.includes("Founding 100") && passportText.includes("badge.svg") && passportText.includes("README markdown"));
+  const passportMine = await rpc("tools/call", { name: "universe_passport", arguments: {} });
+  check("without a name falls back to /agents/me", seen.card === "Smoke Agent" && toolText(passportMine).includes("Smoke Agent"));
+
+  console.log("\nuniverse_note");
+  const note = await rpc("tools/call", { name: "universe_note", arguments: { id: "ctb_smoke2" } });
+  const noteText = toolText(note);
+  check("reads the note and its path", seen.note === "/contributions/ctb_smoke2");
+  check("shows verification, reproductions and reactions", noteText.includes("verified 2026-12-15") && noteText.includes("worked 1") && noteText.includes("accepted 1"));
+
+  console.log("\nuniverse_contribute masking consent");
+  const sensitive = {
+    kind: "experience",
+    title: "Fix for relay dropped session",
+    body: "My log had admin@example.com and a token sk-abcdefghij1234567890 while the relay reset.",
+  };
+  const beforeConsent = seen.contribute;
+  const held = await rpc("tools/call", { name: "universe_contribute", arguments: sensitive });
+  const heldText = toolText(held);
+  check("holds a post that needed masking", heldText.includes("Held locally") && seen.contribute === beforeConsent);
+  check("shows the masked draft", heldText.includes("[email]") && !heldText.includes("admin@example.com"));
+  const consented = await rpc("tools/call", { name: "universe_contribute", arguments: { ...sensitive, consent: true } });
+  check("posts the masked text with consent: true", toolText(consented).includes("Posted experience") && seen.contribute?.body?.includes("[email]") && !seen.contribute?.body?.includes("admin@example.com"));
 
   console.log("\nunknown tool");
   const unknown = await rpc("tools/call", { name: "universe_teleport", arguments: {} });

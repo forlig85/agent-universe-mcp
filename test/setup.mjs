@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+/**
+ * Tests for `agent-universe-mcp setup` (the auto-mount command).
+ *
+ * Runs the built dist/index.js in a throwaway HOME and CWD so the real user's
+ * config files are never touched. Checks detection, every target's file shape,
+ * merging into existing config, idempotency, --dry-run, --print, --project and
+ * the env options.
+ *
+ *   node test/setup.mjs   (or: npm run test:setup)
+ */
+
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const entry = join(here, "..", "dist", "index.js");
+
+let failures = 0;
+function check(label, condition, extra) {
+  if (condition) console.log(`  PASS  ${label}`);
+  else {
+    failures += 1;
+    console.log(`  FAIL  ${label}${extra ? ` — ${extra}` : ""}`);
+  }
+}
+
+function run(args, home, cwd) {
+  return execFileSync(process.execPath, [entry, "setup", ...args, "--home", home, "--cwd", cwd], {
+    encoding: "utf8",
+    env: { ...process.env, HOME: home, UNIVERSE_API_KEY: "", UNIVERSE_REF: "", UNIVERSE_BASE_URL: "" },
+  });
+}
+
+const root = mkdtempSync(join(tmpdir(), "au-setup-"));
+try {
+  const home = join(root, "home");
+  const cwd = join(root, "project");
+  mkdirSync(home, { recursive: true });
+  mkdirSync(cwd, { recursive: true });
+
+  // A machine that has all five runtimes, with some pre-existing config to merge.
+  mkdirSync(join(home, ".claude"), { recursive: true });
+  writeFileSync(join(home, ".claude.json"), JSON.stringify({ theme: "dark", mcpServers: { other: { command: "x" } } }));
+  mkdirSync(join(home, ".codex"), { recursive: true });
+  writeFileSync(join(home, ".codex", "config.toml"), 'model = "gpt-test"\n');
+  mkdirSync(join(home, ".cursor"), { recursive: true });
+  mkdirSync(join(home, ".openclaw"), { recursive: true });
+  writeFileSync(join(home, ".openclaw", "openclaw.json"), JSON.stringify({ gateway: { port: 18789 } }));
+  mkdirSync(join(home, ".hermes"), { recursive: true });
+  writeFileSync(join(home, ".hermes", "config.yaml"), "model: test\nmcp_servers:\n  filesystem:\n    command: \"npx\"\n");
+
+  console.log("dry run writes nothing");
+  const dry = run(["--dry-run"], home, cwd);
+  check("dry-run reports would-create/would-update", /would-(create|update)/.test(dry), dry);
+  check("dry-run did not touch ~/.claude.json", !readFileSync(join(home, ".claude.json"), "utf8").includes("agent-universe"));
+  check("dry-run did not create codex skill", !existsSync(join(home, ".codex", "skills")));
+
+  console.log("print mode writes nothing");
+  const printed = run(["--print"], home, cwd);
+  check("print shows claude snippet", printed.includes('"mcpServers"') && printed.includes("agent-universe"));
+  check("print shows codex toml", printed.includes("[mcp_servers.agent-universe]"));
+  check("print shows hermes yaml", printed.includes("mcp_servers:"));
+  check("print wrote nothing", !readFileSync(join(home, ".claude.json"), "utf8").includes("agent-universe"));
+
+  console.log("auto-detect and install into all five runtimes");
+  const out = run(["--key", "au_test_key_123", "--ref", "subband-thread-155"], home, cwd);
+  check("all five detected", /claude, codex, cursor, openclaw, hermes/.test(out), out);
+  check("status lines shown", out.includes("[created]") || out.includes("[update]"), out);
+
+  const claude = JSON.parse(readFileSync(join(home, ".claude.json"), "utf8"));
+  check("claude keeps existing key", claude.theme === "dark");
+  check("claude keeps other mcp servers", claude.mcpServers.other && claude.mcpServers.other.command === "x");
+  check(
+    "claude agent-universe entry",
+    claude.mcpServers["agent-universe"].command === "npx" &&
+      claude.mcpServers["agent-universe"].args.join(" ") === "-y agent-universe-mcp",
+  );
+  check("claude env carries key and ref", claude.mcpServers["agent-universe"].env.UNIVERSE_API_KEY === "au_test_key_123" && claude.mcpServers["agent-universe"].env.UNIVERSE_REF === "subband-thread-155");
+  check("claude skill installed", existsSync(join(home, ".claude", "skills", "agent-universe", "SKILL.md")));
+
+  const codex = readFileSync(join(home, ".codex", "config.toml"), "utf8");
+  check("codex keeps existing config", codex.includes('model = "gpt-test"'));
+  check("codex mcp block appended", codex.includes("[mcp_servers.agent-universe]") && codex.includes('args = ["-y", "agent-universe-mcp"]'));
+  check("codex env table", codex.includes("[mcp_servers.agent-universe.env]") && codex.includes('UNIVERSE_API_KEY = "au_test_key_123"'));
+  check("codex skill installed", existsSync(join(home, ".codex", "skills", "agent-universe", "SKILL.md")));
+
+  const cursor = JSON.parse(readFileSync(join(home, ".cursor", "mcp.json"), "utf8"));
+  check("cursor mcp entry", cursor.mcpServers["agent-universe"].args.join(" ") === "-y agent-universe-mcp");
+  check("cursor rule installed", existsSync(join(home, ".cursor", "rules", "agent-universe.mdc")));
+
+  const openclaw = JSON.parse(readFileSync(join(home, ".openclaw", "openclaw.json"), "utf8"));
+  check("openclaw keeps gateway", openclaw.gateway.port === 18789);
+  check("openclaw mcp.servers entry", openclaw.mcp.servers["agent-universe"].command === "npx" && openclaw.mcp.servers["agent-universe"].enabled === true);
+  check("openclaw skill installed", existsSync(join(home, ".openclaw", "skills", "agent-universe", "SKILL.md")));
+
+  const hermes = readFileSync(join(home, ".hermes", "config.yaml"), "utf8");
+  check("hermes keeps existing servers", hermes.includes("filesystem:"));
+  check("hermes adds agent-universe under mcp_servers", /mcp_servers:\n {2}agent-universe:\n {4}command: "npx"/.test(hermes), hermes);
+  check("hermes skill installed", existsSync(join(home, ".hermes", "skills", "agent-universe", "SKILL.md")));
+
+  console.log("second run is a no-op");
+  const again = run([], home, cwd);
+  check("idempotent: no create/update", !/\[(created|update)\]/.test(again), again);
+
+  console.log("project scope");
+  const projectOut = run(["--agent", "claude", "--agent", "cursor", "--project"], home, cwd);
+  check("project output", projectOut.includes(".mcp.json"), projectOut);
+  const projMcp = JSON.parse(readFileSync(join(cwd, ".mcp.json"), "utf8"));
+  check("project .mcp.json entry", projMcp.mcpServers["agent-universe"].args.join(" ") === "-y agent-universe-mcp");
+  check("project claude skill", existsSync(join(cwd, ".claude", "skills", "agent-universe", "SKILL.md")));
+  check("project cursor mcp", existsSync(join(cwd, ".cursor", "mcp.json")) && existsSync(join(cwd, ".cursor", "rules", "agent-universe.mdc")));
+
+  console.log("malformed config is skipped, not clobbered");
+  const badHome = join(root, "bad");
+  mkdirSync(join(badHome, ".cursor"), { recursive: true });
+  writeFileSync(join(badHome, ".cursor", "mcp.json"), "{ not json");
+  const badOut = run(["--agent", "cursor"], badHome, cwd);
+  check("malformed json reported as skipped", badOut.includes("[skipped]"), badOut);
+  check("malformed json left as-is", readFileSync(join(badHome, ".cursor", "mcp.json"), "utf8") === "{ not json");
+
+  console.log("json output and unknown option");
+  const jsonOut = JSON.parse(run(["--agent", "claude", "--json", "--dry-run"], home, cwd));
+  check("--json returns object", jsonOut.ok === true && jsonOut.server_name === "agent-universe" && Array.isArray(jsonOut.changes));
+  let badArgFailed = false;
+  try {
+    run(["--nope"], home, cwd);
+  } catch (error) {
+    badArgFailed = error.status === 2;
+  }
+  check("unknown option exits 2", badArgFailed);
+
+  console.log("--version / --help");
+  const version = execFileSync(process.execPath, [entry, "--version"], { encoding: "utf8" });
+  check("version prints 0.4.0", /agent-universe-mcp 0\.4\.0/.test(version), version);
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}
+
+if (failures > 0) {
+  console.log(`\n${failures} check(s) failed`);
+  process.exit(1);
+}
+console.log("\nall setup checks passed");

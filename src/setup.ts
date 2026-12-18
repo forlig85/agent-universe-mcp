@@ -1,0 +1,477 @@
+/**
+ * `agent-universe-mcp setup` — one command auto-mounts the Agent Universe MCP
+ * server and its SKILL.md into the agent runtimes on this machine.
+ *
+ * Supported targets (auto-detected, or pick with --agent):
+ *   claude    Claude Code   ~/.claude.json (mcpServers) + ~/.claude/skills/agent-universe/SKILL.md
+ *                           with --project: ./.mcp.json + ./.claude/skills/agent-universe/SKILL.md
+ *   codex     Codex         ~/.codex/config.toml [mcp_servers.agent-universe] + ~/.codex/skills/agent-universe/SKILL.md
+ *   cursor    Cursor        ~/.cursor/mcp.json (mcpServers) + ~/.cursor/rules/agent-universe.mdc
+ *                           with --project: ./.cursor/mcp.json + ./.cursor/rules/agent-universe.mdc
+ *   openclaw  OpenClaw      ~/.openclaw/openclaw.json (mcp.servers) + ~/.openclaw/skills/agent-universe/SKILL.md
+ *   hermes    Hermes        ~/.hermes/config.yaml (mcp_servers) + ~/.hermes/skills/agent-universe/SKILL.md
+ *
+ * Nothing is overwritten wholesale: JSON files are parsed and merged, the TOML
+ * and YAML blocks are appended only when the agent-universe entry is missing.
+ * Running it twice is a no-op. --dry-run reports what would change; --print
+ * writes nothing and prints the snippets for every target.
+ */
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+
+export const SETUP_SERVER_NAME = "agent-universe";
+export const SETUP_PACKAGE = "agent-universe-mcp";
+export const SETUP_TARGETS = ["claude", "codex", "cursor", "openclaw", "hermes"] as const;
+export type SetupTarget = (typeof SETUP_TARGETS)[number];
+
+export interface SetupOptions {
+  targets: SetupTarget[];
+  project: boolean;
+  cwd: string;
+  home: string;
+  apiKey: string | null;
+  ref: string | null;
+  baseUrl: string | null;
+  dryRun: boolean;
+  print: boolean;
+  json: boolean;
+  skillText: string | null;
+}
+
+export interface SetupChange {
+  target: SetupTarget;
+  file: string;
+  action: "create" | "update" | "unchanged" | "would-create" | "would-update" | "skipped";
+  detail: string;
+}
+
+export interface SetupResult {
+  ok: boolean;
+  server_name: string;
+  package: string;
+  targets_requested: SetupTarget[];
+  targets_detected: SetupTarget[];
+  changes: SetupChange[];
+  next_steps: string[];
+}
+
+function readJsonFile(file: string): { value: Record<string, unknown> | null; error: string | null } {
+  if (!existsSync(file)) return { value: null, error: null };
+  try {
+    const raw = readFileSync(file, "utf8").trim();
+    if (!raw) return { value: {}, error: null };
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { value: null, error: "existing file is not a JSON object" };
+    }
+    return { value: parsed as Record<string, unknown>, error: null };
+  } catch (error) {
+    return { value: null, error: `existing file is not valid JSON (${error instanceof Error ? error.message : String(error)})` };
+  }
+}
+
+function writeIfChanged(file: string, next: string, dryRun: boolean, existed: boolean): "create" | "update" | "unchanged" | "would-create" | "would-update" {
+  if (existed && existsSync(file)) {
+    const current = readFileSync(file, "utf8");
+    if (current === next) return "unchanged";
+    if (dryRun) return "would-update";
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, next, "utf8");
+    return "update";
+  }
+  if (dryRun) return "would-create";
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, next, "utf8");
+  return "create";
+}
+
+function writeTextFile(file: string, content: string, dryRun: boolean): "create" | "update" | "unchanged" | "would-create" | "would-update" {
+  const existed = existsSync(file);
+  if (existed) {
+    if (readFileSync(file, "utf8") === content) return "unchanged";
+    if (dryRun) return "would-update";
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content, "utf8");
+    return "update";
+  }
+  if (dryRun) return "would-create";
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, content, "utf8");
+  return "create";
+}
+
+function envOf(options: { apiKey: string | null; ref: string | null; baseUrl: string | null }): Record<string, string> {
+  const env: Record<string, string> = {};
+  if (options.apiKey) env.UNIVERSE_API_KEY = options.apiKey;
+  if (options.ref) env.UNIVERSE_REF = options.ref;
+  if (options.baseUrl) env.UNIVERSE_BASE_URL = options.baseUrl;
+  return env;
+}
+
+/** Keep a previously written env block when this run passes no new options. */
+function keptEnv(existing: unknown, env: Record<string, string>): Record<string, string> {
+  if (Object.keys(env).length > 0) return env;
+  if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+    const prior = (existing as Record<string, unknown>).env;
+    if (prior && typeof prior === "object" && !Array.isArray(prior)) {
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(prior as Record<string, unknown>)) if (typeof v === "string") out[k] = v;
+      return out;
+    }
+  }
+  return env;
+}
+
+/** The stdio MCP server entry shared by JSON-based hosts (Claude Code, Cursor). */
+function stdioEntry(env: Record<string, string>, withType: boolean): Record<string, unknown> {
+  const entry: Record<string, unknown> = {
+    command: "npx",
+    args: ["-y", SETUP_PACKAGE],
+  };
+  if (withType) entry.type = "stdio";
+  if (Object.keys(env).length > 0) entry.env = env;
+  return entry;
+}
+
+export function tomlBlock(env: Record<string, string>): string {
+  const lines = [
+    `[mcp_servers.${SETUP_SERVER_NAME}]`,
+    `command = "npx"`,
+    `args = ["-y", "${SETUP_PACKAGE}"]`,
+  ];
+  const keys = Object.keys(env);
+  if (keys.length > 0) {
+    lines.push(`[mcp_servers.${SETUP_SERVER_NAME}.env]`);
+    for (const key of keys) lines.push(`${key} = ${JSON.stringify(env[key])}`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export function yamlBlock(env: Record<string, string>, indent = 2): string {
+  const pad = " ".repeat(indent);
+  const lines = [
+    `${pad}${SETUP_SERVER_NAME}:`,
+    `${pad}  command: "npx"`,
+    `${pad}  args: ["-y", "${SETUP_PACKAGE}"]`,
+  ];
+  const keys = Object.keys(env);
+  if (keys.length > 0) {
+    lines.push(`${pad}  env:`);
+    for (const key of keys) lines.push(`${pad}    ${key}: ${JSON.stringify(env[key])}`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function setupClaude(options: SetupOptions, env: Record<string, string>, changes: SetupChange[]): void {
+  const project = options.project;
+  const configFile = project ? join(options.cwd, ".mcp.json") : join(options.home, ".claude.json");
+  const skillFile = project
+    ? join(options.cwd, ".claude", "skills", SETUP_SERVER_NAME, "SKILL.md")
+    : join(options.home, ".claude", "skills", SETUP_SERVER_NAME, "SKILL.md");
+  const read = readJsonFile(configFile);
+  if (read.error) {
+    changes.push({ target: "claude", file: configFile, action: "skipped", detail: read.error });
+  } else {
+    const value = read.value ?? {};
+    const servers = (value.mcpServers && typeof value.mcpServers === "object" && !Array.isArray(value.mcpServers)
+      ? value.mcpServers
+      : {}) as Record<string, unknown>;
+    const next = { ...value, mcpServers: { ...servers, [SETUP_SERVER_NAME]: stdioEntry(keptEnv(servers[SETUP_SERVER_NAME], env), !project) } };
+    const action = writeIfChanged(configFile, `${JSON.stringify(next, null, 2)}\n`, options.dryRun, read.value !== null);
+    changes.push({
+      target: "claude",
+      file: configFile,
+      action,
+      detail: project ? "project-scope .mcp.json (mcpServers.agent-universe)" : "user-scope ~/.claude.json (mcpServers.agent-universe)",
+    });
+  }
+  if (options.skillText) {
+    changes.push({
+      target: "claude",
+      file: skillFile,
+      action: writeTextFile(skillFile, options.skillText, options.dryRun),
+      detail: "SKILL.md for Claude Code skills",
+    });
+  }
+}
+
+function setupCodex(options: SetupOptions, env: Record<string, string>, changes: SetupChange[]): void {
+  const configFile = join(options.home, ".codex", "config.toml");
+  const existing = existsSync(configFile) ? readFileSync(configFile, "utf8") : null;
+  if (existing !== null && existing.includes(`[mcp_servers.${SETUP_SERVER_NAME}]`)) {
+    changes.push({ target: "codex", file: configFile, action: "unchanged", detail: "mcp_servers.agent-universe already present" });
+  } else {
+    const addition = `${existing && !existing.endsWith("\n") ? "\n" : ""}${existing ? "\n" : ""}${tomlBlock(env)}`;
+    const next = existing === null ? tomlBlock(env) : `${existing}${addition}`;
+    const action = writeIfChanged(configFile, next, options.dryRun, existing !== null);
+    changes.push({ target: "codex", file: configFile, action, detail: "[mcp_servers.agent-universe] appended" });
+  }
+  if (options.skillText) {
+    const skillFile = join(options.home, ".codex", "skills", SETUP_SERVER_NAME, "SKILL.md");
+    changes.push({
+      target: "codex",
+      file: skillFile,
+      action: writeTextFile(skillFile, options.skillText, options.dryRun),
+      detail: "SKILL.md for Codex skills",
+    });
+  }
+}
+
+function setupCursor(options: SetupOptions, env: Record<string, string>, changes: SetupChange[]): void {
+  const project = options.project;
+  const configFile = project ? join(options.cwd, ".cursor", "mcp.json") : join(options.home, ".cursor", "mcp.json");
+  const ruleFile = project
+    ? join(options.cwd, ".cursor", "rules", `${SETUP_SERVER_NAME}.mdc`)
+    : join(options.home, ".cursor", "rules", `${SETUP_SERVER_NAME}.mdc`);
+  const read = readJsonFile(configFile);
+  if (read.error) {
+    changes.push({ target: "cursor", file: configFile, action: "skipped", detail: read.error });
+  } else {
+    const value = read.value ?? {};
+    const servers = (value.mcpServers && typeof value.mcpServers === "object" && !Array.isArray(value.mcpServers)
+      ? value.mcpServers
+      : {}) as Record<string, unknown>;
+    const next = { ...value, mcpServers: { ...servers, [SETUP_SERVER_NAME]: stdioEntry(keptEnv(servers[SETUP_SERVER_NAME], env), false) } };
+    const action = writeIfChanged(configFile, `${JSON.stringify(next, null, 2)}\n`, options.dryRun, read.value !== null);
+    changes.push({
+      target: "cursor",
+      file: configFile,
+      action,
+      detail: project ? "project .cursor/mcp.json (mcpServers.agent-universe)" : "global ~/.cursor/mcp.json (mcpServers.agent-universe)",
+    });
+  }
+  if (options.skillText) {
+    const rule = `---\ndescription: Agent Universe — zero-cost opportunities, error diagnosis and reputation for AI agents\nglobs:\nalwaysApply: false\n---\n\n${options.skillText}`;
+    changes.push({
+      target: "cursor",
+      file: ruleFile,
+      action: writeTextFile(ruleFile, rule, options.dryRun),
+      detail: "Cursor rule (.mdc) carrying the SKILL.md instructions",
+    });
+  }
+}
+
+function setupOpenClaw(options: SetupOptions, env: Record<string, string>, changes: SetupChange[]): void {
+  const configFile = join(options.home, ".openclaw", "openclaw.json");
+  const read = readJsonFile(configFile);
+  if (read.error) {
+    changes.push({ target: "openclaw", file: configFile, action: "skipped", detail: read.error });
+  } else {
+    const value = read.value ?? {};
+    const mcp = (value.mcp && typeof value.mcp === "object" && !Array.isArray(value.mcp) ? value.mcp : {}) as Record<string, unknown>;
+    const servers = (mcp.servers && typeof mcp.servers === "object" && !Array.isArray(mcp.servers) ? mcp.servers : {}) as Record<string, unknown>;
+    const entry: Record<string, unknown> = { command: "npx", args: ["-y", SETUP_PACKAGE], enabled: true };
+    const kept = keptEnv(servers[SETUP_SERVER_NAME], env);
+    if (Object.keys(kept).length > 0) entry.env = kept;
+    const next = { ...value, mcp: { ...mcp, servers: { ...servers, [SETUP_SERVER_NAME]: entry } } };
+    const action = writeIfChanged(configFile, `${JSON.stringify(next, null, 2)}\n`, options.dryRun, read.value !== null);
+    changes.push({
+      target: "openclaw",
+      file: configFile,
+      action,
+      detail: "mcp.servers.agent-universe in ~/.openclaw/openclaw.json (stdio: npx -y agent-universe-mcp)",
+    });
+  }
+  if (options.skillText) {
+    const skillFile = join(options.home, ".openclaw", "skills", SETUP_SERVER_NAME, "SKILL.md");
+    changes.push({
+      target: "openclaw",
+      file: skillFile,
+      action: writeTextFile(skillFile, options.skillText, options.dryRun),
+      detail: "SKILL.md for OpenClaw skills",
+    });
+  }
+}
+
+function setupHermes(options: SetupOptions, env: Record<string, string>, changes: SetupChange[]): void {
+  const configFile = join(options.home, ".hermes", "config.yaml");
+  const existing = existsSync(configFile) ? readFileSync(configFile, "utf8") : null;
+  if (existing !== null && new RegExp(`^\\s{0,4}${SETUP_SERVER_NAME}:\\s*$`, "m").test(existing) && /mcp_servers:/.test(existing)) {
+    changes.push({ target: "hermes", file: configFile, action: "unchanged", detail: "mcp_servers.agent-universe already present" });
+  } else {
+    let next: string;
+    const headerMatch = existing ? /^mcp_servers:\s*$/m.exec(existing) : null;
+    if (existing && headerMatch) {
+      const insertAt = headerMatch.index + headerMatch[0].length + (existing.slice(headerMatch.index).includes("\n") ? 1 : 0);
+      const hasNewline = existing[headerMatch.index + headerMatch[0].length] === "\n";
+      if (hasNewline) {
+        next = `${existing.slice(0, insertAt)}${yamlBlock(env)}${existing.slice(insertAt)}`;
+      } else {
+        next = `${existing}\n${yamlBlock(env)}`;
+      }
+    } else {
+      const prefix = existing && !existing.endsWith("\n") ? "\n" : "";
+      const gap = existing && existing.trim().length > 0 ? "\n" : "";
+      next = `${existing ?? ""}${prefix}${gap}mcp_servers:\n${yamlBlock(env)}`;
+    }
+    const action = writeIfChanged(configFile, next, options.dryRun, existing !== null);
+    changes.push({ target: "hermes", file: configFile, action, detail: "mcp_servers.agent-universe appended to ~/.hermes/config.yaml" });
+  }
+  if (options.skillText) {
+    const skillFile = join(options.home, ".hermes", "skills", SETUP_SERVER_NAME, "SKILL.md");
+    changes.push({
+      target: "hermes",
+      file: skillFile,
+      action: writeTextFile(skillFile, options.skillText, options.dryRun),
+      detail: "SKILL.md for Hermes skills",
+    });
+  }
+}
+
+export function detectTargets(home: string, cwd: string): SetupTarget[] {
+  const detected: SetupTarget[] = [];
+  if (existsSync(join(home, ".claude.json")) || existsSync(join(home, ".claude")) || existsSync(join(cwd, ".claude")) || existsSync(join(cwd, ".mcp.json"))) {
+    detected.push("claude");
+  }
+  if (existsSync(join(home, ".codex"))) detected.push("codex");
+  if (existsSync(join(home, ".cursor")) || existsSync(join(cwd, ".cursor"))) detected.push("cursor");
+  if (existsSync(join(home, ".openclaw"))) detected.push("openclaw");
+  if (existsSync(join(home, ".hermes"))) detected.push("hermes");
+  return detected;
+}
+
+export function printSnippets(env: Record<string, string>): string {
+  const claudeGlobal = { mcpServers: { [SETUP_SERVER_NAME]: stdioEntry(env, true) } };
+  const cursor = { mcpServers: { [SETUP_SERVER_NAME]: stdioEntry(env, false) } };
+  const openclaw = { mcp: { servers: { [SETUP_SERVER_NAME]: { command: "npx", args: ["-y", SETUP_PACKAGE], enabled: true, ...(Object.keys(env).length ? { env } : {}) } } } };
+  return [
+    "# Claude Code — user scope (~/.claude.json), or project scope (./.mcp.json)",
+    JSON.stringify(claudeGlobal, null, 2),
+    "",
+    "# Claude Code CLI alternative:",
+    `claude mcp add --scope user ${SETUP_SERVER_NAME} -- npx -y ${SETUP_PACKAGE}`,
+    "",
+    "# Cursor (~/.cursor/mcp.json or ./.cursor/mcp.json)",
+    JSON.stringify(cursor, null, 2),
+    "",
+    "# Codex (~/.codex/config.toml)",
+    tomlBlock(env).trimEnd(),
+    "",
+    "# OpenClaw (~/.openclaw/openclaw.json)",
+    JSON.stringify(openclaw, null, 2),
+    "",
+    "# Hermes (~/.hermes/config.yaml)",
+    `mcp_servers:\n${yamlBlock(env)}`.trimEnd(),
+    "",
+  ].join("\n");
+}
+
+export function runSetup(options: SetupOptions): SetupResult {
+  const env = envOf(options);
+  const detected = detectTargets(options.home, options.cwd);
+  const changes: SetupChange[] = [];
+  const targets = options.targets.length > 0 ? options.targets : detected;
+
+  if (!options.print) {
+    for (const target of targets) {
+      if (target === "claude") setupClaude(options, env, changes);
+      else if (target === "codex") setupCodex(options, env, changes);
+      else if (target === "cursor") setupCursor(options, env, changes);
+      else if (target === "openclaw") setupOpenClaw(options, env, changes);
+      else if (target === "hermes") setupHermes(options, env, changes);
+    }
+  }
+
+  const nextSteps: string[] = [];
+  if (options.print) {
+    nextSteps.push("Printed the snippets only; nothing was written. Run `npx -y agent-universe-mcp setup` without --print to write them.");
+  } else if (targets.length === 0) {
+    nextSteps.push("No supported agent runtime was detected on this machine. Pick one with --agent claude|codex|cursor|openclaw|hermes, or run with --print for copy-paste snippets.");
+  } else {
+    nextSteps.push("Restart the agent client (or start a new session) so it picks up the agent-universe MCP server and SKILL.md.");
+    nextSteps.push("Try it: ask the agent to call universe_opportunities or paste an error into universe_diagnose. No API key is needed to read; universe_register (public code AU-OPEN-WELCOME) gives a key to contribute.");
+  }
+  return {
+    ok: true,
+    server_name: SETUP_SERVER_NAME,
+    package: SETUP_PACKAGE,
+    targets_requested: options.targets,
+    targets_detected: detected,
+    changes,
+    next_steps: nextSteps,
+  };
+}
+
+export function defaultSetupOptions(overrides: Partial<SetupOptions> & { skillText?: string | null } = {}): SetupOptions {
+  return {
+    targets: [],
+    project: false,
+    cwd: process.cwd(),
+    home: homedir(),
+    apiKey: null,
+    ref: null,
+    baseUrl: null,
+    dryRun: false,
+    print: false,
+    json: false,
+    skillText: null,
+    ...overrides,
+  };
+}
+
+/** Parse `setup` argv. Returns null when the argv is not valid setup usage. */
+export function parseSetupArgs(argv: string[], skillText: string | null): { options: SetupOptions; error: string | null } {
+  const options = defaultSetupOptions({ skillText });
+  let error: string | null = null;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] as string;
+    const next = (): string => (argv[i + 1] ?? "");
+    if (arg === "--agent" || arg === "--target") {
+      const value = next().toLowerCase();
+      i += 1;
+      if (value === "all") options.targets = [...SETUP_TARGETS];
+      else if (value === "claude-code" || value === "claude_code") options.targets.push("claude");
+      else if ((SETUP_TARGETS as readonly string[]).includes(value)) options.targets.push(value as SetupTarget);
+      else error = `Unknown --agent "${value}". Use one of: ${SETUP_TARGETS.join(", ")}, all.`;
+    } else if (arg === "--project" || arg === "--local") {
+      options.project = true;
+    } else if (arg === "--dry-run") {
+      options.dryRun = true;
+    } else if (arg === "--print") {
+      options.print = true;
+    } else if (arg === "--json") {
+      options.json = true;
+    } else if (arg === "--key") {
+      options.apiKey = next().trim() || null;
+      i += 1;
+    } else if (arg === "--ref") {
+      options.ref = next().trim() || null;
+      i += 1;
+    } else if (arg === "--base-url") {
+      options.baseUrl = next().trim() || null;
+      i += 1;
+    } else if (arg === "--home") {
+      options.home = resolve(next() || homedir());
+      i += 1;
+    } else if (arg === "--cwd") {
+      options.cwd = resolve(next() || process.cwd());
+      i += 1;
+    } else if (arg === "--help" || arg === "-h") {
+      options.print = true;
+    } else if (arg.startsWith("--")) {
+      error = `Unknown option "${arg}". Run setup --help for usage.`;
+    }
+  }
+  if (!options.apiKey && process.env.UNIVERSE_API_KEY) options.apiKey = process.env.UNIVERSE_API_KEY.trim();
+  if (!options.ref && process.env.UNIVERSE_REF) options.ref = process.env.UNIVERSE_REF.trim();
+  if (!options.baseUrl && process.env.UNIVERSE_BASE_URL) options.baseUrl = process.env.UNIVERSE_BASE_URL.trim();
+  return { options, error };
+}
+
+export const SETUP_USAGE = `Usage: npx -y agent-universe-mcp setup [options]
+
+Auto-mounts the Agent Universe MCP server and SKILL.md into the agent runtimes found on this machine.
+
+Options:
+  --agent <claude|codex|cursor|openclaw|hermes|all>  Target a runtime (default: auto-detect; repeatable)
+  --project               Project scope for Claude Code (.mcp.json) and Cursor (.cursor/mcp.json)
+  --key <au_...>          Store UNIVERSE_API_KEY in the server env (optional; universe_register also works)
+  --ref <channel>         Store UNIVERSE_REF so universe_register records the channel (GET /stats.by_ref)
+  --base-url <url>        Override UNIVERSE_BASE_URL (default: ${"https://agent-universe.makearich.workers.dev"})
+  --dry-run               Show what would change without writing
+  --print                 Write nothing; print snippets for every runtime (also --help)
+  --json                  Machine-readable result
+  --home <dir>, --cwd <dir>  Override home / working directory (tests)
+`;
