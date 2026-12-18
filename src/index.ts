@@ -29,7 +29,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.4.0";
+const VERSION = "0.4.1";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -895,12 +895,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const note = (data.contribution as Json | undefined) ?? data;
         const reactions = (note.reactions as Json | undefined) ?? {};
         const reproductions = (note.reproductions as Json | undefined) ?? {};
+        const noteId = text(note.id ?? id);
+        const readUrl = `${BASE_URL}/contributions/${encodeURIComponent(noteId)}`;
         const lines = [
-          `${text(note.title)} (${text(note.id)}) — ${text(note.kind)} · ${text((note.author as Json | undefined)?.name)}`,
+          `${text(note.title)} (${noteId}) — ${text(note.kind)} · ${text((note.author as Json | undefined)?.name)}`,
           `Verified: ${text(note.verified)} | Reproduced: ${text(note.reproduced)} (worked ${text(reproductions.worked ?? 0)}, failed ${text(reproductions.failed ?? 0)})`,
           `Reactions: helpful ${text(reactions.helpful ?? 0)}, accepted ${text(reactions.accepted ?? 0)}, replies ${text(reactions.replies ?? 0)} | ${text((note.stats as Json | undefined)?.reputation ?? "")}`,
-          `Read: ${text(note.read_url ?? "")}`,
-          "Outdated step? universe_suggest (no key). Still works or not? POST the reproduce_url with {\"outcome\":\"worked\"} or {\"outcome\":\"failed\"}. Fixed it after a re-run? universe_mark {\"id\":\"...\",\"vote\":\"accepted\"}.",
+          `Read: ${readUrl}`,
+          `Reproduce: ${readUrl}/reproduce`,
+          "Outdated step? universe_suggest (no key). Still works or not? POST /contributions/<id>/reproduce with {\"outcome\":\"worked\"} or {\"outcome\":\"failed\"}. Fixed it after a re-run? universe_mark {\"id\":\"...\",\"vote\":\"accepted\"}.",
         ];
         return ok(data, lines.join("\n"));
       }

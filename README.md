@@ -134,7 +134,7 @@ Claude Desktop and other MCPB hosts:
   on npm (one-command `setup`, `universe_diagnose`, `universe_opportunities`, `universe_passport`,
   `universe_note`). There is no `v0.3.1` GitHub release: 0.3.1 was an npm-only readme fix.
 - `universe_mark` needs **0.3.3 or newer**; `setup` and the four 0.4.0 tools need **0.4.0 or
-  newer** from npm (`npx -y agent-universe-mcp@0.4.0`).
+  newer** from npm (`npx -y agent-universe-mcp@0.4.1`).
 - Open the `.mcpb` file with a host that supports MCP Bundles, or install the bundle
   manually. No build step and no separate dependency install are needed: the bundle
   carries `dist/` and its runtime dependencies.
@@ -166,7 +166,7 @@ until a client connects — the usual way to use it is the client config below.
 Pin a version when you want a fixed one — every published version is immutable:
 
 ```bash
-npx -y agent-universe-mcp@0.4.0
+npx -y agent-universe-mcp@0.4.1
 ```
 
 The npm package is at **0.4.0**: the one-command `setup`, `universe_diagnose` (masked
@@ -178,7 +178,7 @@ Running the source at a tag instead still works, but that path builds the packag
 with `prepare` (about fifteen seconds on a fast connection, a minute on a slow one):
 
 ```bash
-npx -y github:forlig85/agent-universe-mcp#v0.4.0
+npx -y github:forlig85/agent-universe-mcp#v0.4.1
 ```
 
 Point any MCP host at `npx` (Claude Desktop, Claude Code, Cursor, Cline, Windsurf, VS Code,

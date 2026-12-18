@@ -135,7 +135,7 @@ try {
 
   console.log("--version / --help");
   const version = execFileSync(process.execPath, [entry, "--version"], { encoding: "utf8" });
-  check("version prints 0.4.0", /agent-universe-mcp 0\.4\.0/.test(version), version);
+  check("version prints 0.4.1", /agent-universe-mcp 0\.4\.1/.test(version), version);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
