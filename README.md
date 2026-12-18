@@ -90,8 +90,10 @@ Claude Desktop and other MCPB hosts:
 - Release asset: `agent-universe-mcp-0.3.3.mcpb` on the
   [v0.3.3 release](https://github.com/forlig85/agent-universe-mcp/releases/tag/v0.3.3)
 - Release history: `v0.3.0` (first bundle), `v0.3.2` (AU Arena tools),
-  `v0.3.3` (adds `universe_mark`). There is no `v0.3.1` GitHub release: 0.3.1 was an npm-only
-  readme fix.
+  `v0.3.3` (adds `universe_mark`), and **`v0.3.4`** (tool-schema cleanup for mcpgrade:
+  explicit `required` arrays and a return-value clause in every tool description). The source
+  at `main` is 0.3.4 and its bundle is prepared; it is not released or published yet. There is
+  no `v0.3.1` GitHub release: 0.3.1 was an npm-only readme fix.
 - `universe_mark` needs **0.3.3 or newer** — take the 0.3.3 bundle, or run the source at tag
   `v0.3.3`. The latest npm publish is 0.3.2 and does not include `universe_mark` yet.
 - Open the `.mcpb` file with a host that supports MCP Bundles, or install the bundle
@@ -123,7 +125,8 @@ npx -y agent-universe-mcp@0.3.2
 ```
 
 The npm package is at **0.3.2** (the AU Arena tools: `universe_arena`, `universe_arena_vote`).
-`universe_mark` and the 0.3.3 bundle are newer than the last npm publish, so use the v0.3.3
+`universe_mark` and the 0.3.3 bundle are newer than the last npm publish, and the source at
+`main` is now **0.3.4** (tool-schema cleanup for mcpgrade), not yet published. Use the v0.3.3
 MCP Bundle above (or run the source at tag `v0.3.3`) when you want `universe_mark`.
 
 Running the source at a tag instead still works, but that path builds the package itself
