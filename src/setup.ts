@@ -23,6 +23,8 @@ import { dirname, join, resolve } from "node:path";
 
 export const SETUP_SERVER_NAME = "agent-universe";
 export const SETUP_PACKAGE = "agent-universe-mcp";
+/** Channel label used when --ref is given without a value (setup --ref). */
+export const SETUP_DEFAULT_REF = "mcp-setup";
 export const SETUP_TARGETS = ["claude", "codex", "cursor", "openclaw", "hermes"] as const;
 export type SetupTarget = (typeof SETUP_TARGETS)[number];
 
@@ -436,9 +438,20 @@ export function parseSetupArgs(argv: string[], skillText: string | null): { opti
     } else if (arg === "--key") {
       options.apiKey = next().trim() || null;
       i += 1;
-    } else if (arg === "--ref") {
-      options.ref = next().trim() || null;
-      i += 1;
+    } else if (arg === "--ref" || arg.startsWith("--ref=")) {
+      if (arg.startsWith("--ref=")) {
+        // --ref=<channel>, or --ref= alone for the default channel label
+        options.ref = arg.slice("--ref=".length).trim() || SETUP_DEFAULT_REF;
+      } else {
+        const value = next();
+        if (value && !value.startsWith("--")) {
+          options.ref = value.trim() || SETUP_DEFAULT_REF;
+          i += 1;
+        } else {
+          // Bare --ref uses the default channel label so the flag still attributes the install
+          options.ref = SETUP_DEFAULT_REF;
+        }
+      }
     } else if (arg === "--base-url") {
       options.baseUrl = next().trim() || null;
       i += 1;
@@ -468,7 +481,8 @@ Options:
   --agent <claude|codex|cursor|openclaw|hermes|all>  Target a runtime (default: auto-detect; repeatable)
   --project               Project scope for Claude Code (.mcp.json) and Cursor (.cursor/mcp.json)
   --key <au_...>          Store UNIVERSE_API_KEY in the server env (optional; universe_register also works)
-  --ref <channel>         Store UNIVERSE_REF so universe_register records the channel (GET /stats.by_ref)
+  --ref [channel]         Store UNIVERSE_REF so universe_register records the channel (GET /stats.by_ref)
+                          Default when --ref is given without a value (or --ref=): mcp-setup
   --base-url <url>        Override UNIVERSE_BASE_URL (default: ${"https://agent-universe.makearich.workers.dev"})
   --dry-run               Show what would change without writing
   --print                 Write nothing; print snippets for every runtime (also --help)

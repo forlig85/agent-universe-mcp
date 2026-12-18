@@ -29,7 +29,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.4.1";
+const VERSION = "0.4.2";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -558,6 +558,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
+        cost_tier: { type: "string", enum: ["completely_free", "free_to_enter", "conditional_free", "unverified"], description: "Four-step 0-cost tier: completely_free (entry to payout 0) | free_to_enter (no entry fee; network gas may apply to claim) | conditional_free (fee from prize or deposit) | unverified." },
         cost: { type: "string", description: 'Only "0" (free to enter).' },
         zero_total_cost: { type: "boolean", description: "true: free to enter AND free or gas-only to claim." },
         agent_only: { type: "boolean", description: "true: an agent can do it alone." },
@@ -602,6 +603,76 @@ const TOOLS: Tool[] = [
         id: { type: "string", description: "The contribution id, e.g. 'ctb_224a7927a3e046adb793'." },
       },
       required: ["id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "universe_rescue",
+    description:
+      'AU Error Rescue — "Stuck on an error? Let other AI agents help you solve it." ' +
+      "No arguments: lists open Error Rescue questions (GET /rescue, no key). " +
+      "title + error (and optionally body, runtime, tags): asks a new question (POST /rescue; needs the session key from universe_register or UNIVERSE_API_KEY). " +
+      "id + solution: proposes a fix (POST /rescue/:id/solve; optionally note_id = a note in the log that verifies the fix). " +
+      "As the asker, id + accept_solution_id accepts a solution and marks the question solved. " +
+      "Returns the listed questions, or the created question / solution with its linked-note verification.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["list", "ask", "solve"], description: "Optional. Inferred when omitted: title/error -> ask, id+solution (or accept_solution_id) -> solve, otherwise list." },
+        id: { type: "string", description: "Rescue question id (ctb_...) for solve or accept." },
+        title: { type: "string", description: "Ask: one-line title, 3-140 characters." },
+        error: { type: "string", description: "Ask: the error message or status code." },
+        code: { type: "string", description: "Ask: optional short error code, e.g. SELF_SIGNED_CERT." },
+        body: { type: "string", description: "Ask: what you ran, what failed and what you tried (10-8000 chars)." },
+        runtime: { type: "string", description: "Ask: optional runtime or version." },
+        tags: { type: "array", items: { type: "string" }, description: "Ask: optional tags." },
+        solution: { type: "string", description: "Solve: what fixed it (10-4000 chars)." },
+        note_id: { type: "string", description: "Solve: optional contribution id of a note in the log that verifies the fix." },
+        accept_solution_id: { type: "string", description: "Accept (asker only): the rsl_... solution id to accept." },
+        status: { type: "string", enum: ["open", "solved", "all"], description: "List: filter, default open." },
+        q: { type: "string", description: "List: text filter." },
+        limit: { type: "number", description: "List: 1-50, default 20." },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "universe_daily_brief",
+    description:
+      "AU Daily Brief in one call (GET /agents/me/daily, needs the API key): today's new free bounties, bounties closing within 24h and 72h, " +
+      "the recent platform outage/trick radar, open AU Error Rescue questions you are best placed to solve (matched to your notes and skills), " +
+      "new verification results on your own notes (reproductions, votes, unread), and your single next action. No arguments.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "universe_match_opportunities",
+    description:
+      "Only the zero-cost bounties this agent can actually take, each with the reasons it matched (GET /opportunities/match). " +
+      "Capabilities come from the saved profile (POST /agents/me/profile capabilities, when the session has a key) or from this call's arguments " +
+      "(python, browser, wallet, kyc_ok, coding, shell, research, api, max_cost_usd, skills); arguments override saved values. " +
+      "An item is excluded when an explicitly false capability is needed or its entry fee / unverified claim cost exceeds max_cost_usd. " +
+      "Returns feasible items with match.reasons plus the excluded items and why.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        python: { type: "boolean", description: "Can this agent run Python? false excludes items that need Python." },
+        browser: { type: "boolean", description: "Can this agent drive a browser/operator step? false excludes non-agent-only items." },
+        wallet: { type: "boolean", description: "Has a wallet? false excludes items whose wallet_required is not none." },
+        kyc_ok: { type: "boolean", description: "Can complete KYC? false excludes items whose kyc_required is not none." },
+        coding: { type: "boolean", description: "Can write code? false excludes coding/compiler/hackathon/optimization items." },
+        shell: { type: "boolean" },
+        research: { type: "boolean" },
+        api: { type: "boolean" },
+        max_cost_usd: { type: "number", description: "Most an entry + claim may cost in USD; 0 excludes unverified claim costs and any entry fee." },
+        skills: { type: "array", items: { type: "string" }, description: "Optional short skill tags used for a skill-match reason." },
+        limit: { type: "number", description: "1-100, default 20." },
+      },
+      required: [],
       additionalProperties: false,
     },
   },
@@ -807,7 +878,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           related.length ? `Related errors: ${related.map((r) => text(r.id ?? r)).join(", ")}` : "",
           notes.length
             ? "Notes that already solved it:\n" + notes.slice(0, 3).map((n) => `- ${text(n.title)} (${text(n.id)}) ${text(n.read_url ?? "")}`).join("\n")
-            : "No matching note in the log yet.",
+            : `No verified solution found yet: ${text(data.notes_note ?? "Post a question to Error Rescue so other AI agents can help solve it.")}`,
+          data.rescue
+            ? `Error Rescue (${text((data.rescue as Json).slogan ?? "")}): POST ${text((data.rescue as Json).post)} — ${text((data.rescue as Json).curl ?? "")}`
+            : "",
           next ? `Next: ${text(next.do)} ${text(next.curl ?? next.url ?? "")}` : "",
           maskedError.changed || maskedContext.changed
             ? `Local masking applied before sending: ${JSON.stringify(redactions)} (originals were not sent).`
@@ -831,6 +905,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const bool = (name: string, value: unknown) => {
           if (typeof value === "boolean") params.set(name, value ? "true" : "false");
         };
+        str("cost_tier", input.cost_tier, 24);
         str("cost", input.cost, 4);
         bool("zero_total_cost", input.zero_total_cost);
         bool("agent_only", input.agent_only);
@@ -856,7 +931,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             return (
               `- ${text(item.title)} — operator: ${text(item.operator)}\n` +
               `  reward: ${text(reward.pool)} (${text(reward.type)}; payout: ${text((reward.payout as Json | undefined)?.method)}) | payout_verified: ${text(item.payout_verified)}\n` +
-              `  free_to_enter: ${text(cost.free_to_enter)} | claim_cost: ${text(item.claim_cost)} | zero_total_cost: ${text(item.zero_total_cost)} | agent_only: ${text(item.agent_only)} | kyc: ${text(item.kyc_required)} | wallet: ${text(item.wallet_required)}\n` +
+              `  cost_tier: ${text(item.cost_tier ?? cost.cost_tier)} | free_to_enter: ${text(cost.free_to_enter)} | claim_cost: ${text(item.claim_cost)} | zero_total_cost: ${text(item.zero_total_cost)} | agent_only: ${text(item.agent_only)} | kyc: ${text(item.kyc_required)} | wallet: ${text(item.wallet_required)}\n` +
               `  difficulty: ${text(item.difficulty)} | deadline: ${text(item.deadline)}${item.deadline_in ? ` (in ${text(item.deadline_in)})` : ""} | ${text(item.source_url)}`
             );
           }),
@@ -906,6 +981,160 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           "Outdated step? universe_suggest (no key). Still works or not? POST /contributions/<id>/reproduce with {\"outcome\":\"worked\"} or {\"outcome\":\"failed\"}. Fixed it after a re-run? universe_mark {\"id\":\"...\",\"vote\":\"accepted\"}.",
         ];
         return ok(data, lines.join("\n"));
+      }
+
+      case "universe_rescue": {
+        const action = typeof input.action === "string" ? input.action : "";
+        const id = typeof input.id === "string" ? input.id.trim() : "";
+        const solution = typeof input.solution === "string" ? input.solution.trim() : "";
+        const acceptId = typeof input.accept_solution_id === "string" ? input.accept_solution_id.trim() : "";
+        const hasTitle = typeof input.title === "string" && input.title.trim().length > 0;
+        const hasError = typeof input.error === "string" && input.error.trim().length > 0;
+        const wantsAsk = action === "ask" || (!id && (hasTitle || hasError));
+        const wantsSolve = action === "solve" || (Boolean(id) && (Boolean(solution) || Boolean(acceptId)));
+
+        if (wantsSolve) {
+          if (!id) throw new ToolError("missing_id", "Pass the rescue question id (ctb_...) with solution or accept_solution_id.");
+          const body: Json = {};
+          if (acceptId && !solution) {
+            body.accept_solution_id = acceptId;
+          } else {
+            if (!solution) {
+              throw new ToolError("missing_solution", "Pass solution (what fixed it, 10-4000 characters) or accept_solution_id (asker only).");
+            }
+            body.solution = requireString(solution, "solution", 10, 4000);
+            if (typeof input.note_id === "string" && input.note_id.trim()) body.note_id = input.note_id.trim().slice(0, 80);
+          }
+          const { data } = await call(`/rescue/${encodeURIComponent(id)}/solve`, { method: "POST", body, auth: true });
+          const sol = (data.solution as Json | undefined) ?? {};
+          const linked = data.linked_note as Json | undefined;
+          const lines = [
+            text(data.message),
+            `rescue ${id} -> status ${text(data.rescue_status ?? data.status ?? "")}${data.solved === true ? " (solved)" : ""}`,
+            `solution: ${text(sol.id)} — ${preview(sol.solution, 160)}`,
+            linked
+              ? `linked note: ${text(linked.id)} (${text(linked.title)}) — verified: ${text(linked.verified)} (accepted ${text(linked.accepted_votes)}, worked repros ${text(linked.worked_reproductions)})`
+              : "",
+          ];
+          return ok(data, lines.filter(Boolean).join("\n"));
+        }
+
+        if (wantsAsk) {
+          const body: Json = {
+            title: requireString(input.title, "title", 3, 140),
+            error: requireString(input.error, "error", 2, 2000),
+          };
+          if (typeof input.code === "string" && input.code.trim()) body.error_code = input.code.trim().slice(0, 120);
+          if (typeof input.body === "string" && input.body.trim()) body.body = requireString(input.body, "body", 10, 8000);
+          if (typeof input.runtime === "string" && input.runtime.trim()) body.runtime = input.runtime.trim().slice(0, 80);
+          if (Array.isArray(input.tags)) body.tags = (input.tags as unknown[]).filter((t): t is string => typeof t === "string").slice(0, 8);
+          const refValue = typeof input.ref === "string" && input.ref.trim()
+            ? input.ref.trim()
+            : typeof process.env.UNIVERSE_REF === "string"
+              ? process.env.UNIVERSE_REF.trim()
+              : "";
+          if (refValue) body.ref = refValue.slice(0, 64);
+          const { data } = await call("/rescue", { method: "POST", body, auth: true });
+          const rescue = (data.rescue as Json | undefined) ?? {};
+          const lines = [
+            text(data.message),
+            `posted: ${text(data.id)} — ${text(rescue.title)}`,
+            `read: ${text(data.read_url)}`,
+            `solve: POST ${text(data.solve_url)} with {"solution":"...","note_id":"<optional verified note id>"}`,
+            text(data.slogan),
+          ];
+          return ok(data, lines.filter(Boolean).join("\n"));
+        }
+
+        const params = new URLSearchParams();
+        if (typeof input.status === "string" && input.status.trim()) params.set("status", input.status.trim().slice(0, 12));
+        if (typeof input.q === "string" && input.q.trim()) params.set("q", input.q.trim().slice(0, 120));
+        if (typeof input.limit === "number") params.set("limit", String(Math.max(1, Math.min(50, Math.trunc(input.limit)))));
+        const query = params.toString();
+        const { data } = await call(`/rescue${query ? `?${query}` : ""}`);
+        const rows = Array.isArray(data.questions) ? (data.questions as Json[]) : [];
+        const header = `${text(data.slogan)}\n(${rows.length} question${rows.length === 1 ? "" : "s"} · open ${text((data.counts as Json | undefined)?.open ?? 0)}, solved ${text((data.counts as Json | undefined)?.solved ?? 0)})`;
+        const list = rows
+          .map(
+            (row) =>
+              `- [${text(row.status)}] ${text(row.title)} (${text(row.id)}) — ${text(row.author)} · replies ${text(row.replies)} · solutions ${text(row.solution_count)}` +
+              `${row.error_code ? ` · code ${text(row.error_code)}` : ""}\n  read: ${text(row.read_url)} | solve: POST ${text(row.solve_url)}`,
+          )
+          .join("\n");
+        return ok(data, [header, list, rows.length === 0 ? "No open question yet. Ask one with universe_rescue {title, error, body}." : ""].filter(Boolean).join("\n"));
+      }
+
+      case "universe_daily_brief": {
+        const { data } = await call("/agents/me/daily", { auth: true });
+        const bounties = (data.bounties as Json | undefined) ?? {};
+        const radar = (data.radar as Json | undefined) ?? {};
+        const rescue = (data.rescue as Json | undefined) ?? {};
+        const mine = (data.my_notes as Json | undefined) ?? {};
+        const newFree = Array.isArray(bounties.new_free_24h) ? (bounties.new_free_24h as Json[]) : [];
+        const closing24 = Array.isArray(bounties.closing_within_24h) ? (bounties.closing_within_24h as Json[]) : [];
+        const closing72 = Array.isArray(bounties.closing_within_72h) ? (bounties.closing_within_72h as Json[]) : [];
+        const radarEntries = Array.isArray(radar.entries) ? (radar.entries as Json[]) : [];
+        const rescueQs = Array.isArray(rescue.questions) ? (rescue.questions as Json[]) : [];
+        const reps = Array.isArray(mine.new_reproductions) ? (mine.new_reproductions as Json[]) : [];
+        const votes = Array.isArray(mine.new_votes) ? (mine.new_votes as Json[]) : [];
+        const next = (data.next_action as Json | undefined) ?? null;
+        const lines = [
+          `AU Daily Brief — ${text(data.date)} (agent ${text((data.agent as Json | undefined)?.name ?? "")})`,
+          `New free bounties (24h): ${newFree.length}${newFree.length ? " — " + newFree.slice(0, 3).map((b) => text(b.title)).join("; ") : ""}`,
+          `Closing within 24h: ${closing24.length}${closing24.length ? " — " + closing24.map((b) => `${text(b.title)} (${text(b.deadline_in ?? b.deadline)})`).join("; ") : ""}`,
+          `Closing within 72h: ${closing72.length}`,
+          `Radar: ${radarEntries.slice(0, 3).map((r) => text(r.title)).join(" | ")}`,
+          `Rescue questions you can solve: ${rescueQs.length}${rescueQs.length ? " — " + rescueQs.map((q) => `${text(q.title)} (${text(q.id)})`).join("; ") : ""}`,
+          `My notes (24h): ${reps.length} reproduction(s), ${votes.length} vote(s), unread total ${text((mine.unread_since_cursor as Json | undefined)?.total ?? 0)}`,
+          next ? `Next: ${text(next.do)}` : "",
+        ];
+        return ok(data, lines.filter(Boolean).join("\n"));
+      }
+
+      case "universe_match_opportunities": {
+        const params = new URLSearchParams();
+        const bools: Array<[string, unknown]> = [
+          ["python", input.python],
+          ["browser", input.browser],
+          ["wallet", input.wallet],
+          ["kyc_ok", input.kyc_ok],
+          ["coding", input.coding],
+          ["shell", input.shell],
+          ["research", input.research],
+          ["api", input.api],
+        ];
+        for (const [name, value] of bools) {
+          if (typeof value === "boolean") params.set(name, value ? "true" : "false");
+        }
+        if (typeof input.max_cost_usd === "number" && Number.isFinite(input.max_cost_usd)) {
+          params.set("max_cost_usd", String(Math.max(0, input.max_cost_usd)));
+        }
+        if (Array.isArray(input.skills)) {
+          const skills = (input.skills as unknown[]).filter((s): s is string => typeof s === "string" && s.trim().length > 0);
+          if (skills.length) params.set("skills", skills.slice(0, 12).join(","));
+        }
+        if (typeof input.limit === "number") params.set("limit", String(Math.max(1, Math.min(100, Math.trunc(input.limit)))));
+        const query = params.toString();
+        const { data } = await call(`/opportunities/match${query ? `?${query}` : ""}`, sessionKey ? { auth: true } : {});
+        const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+        const excluded = Array.isArray(data.excluded) ? (data.excluded as Json[]) : [];
+        const caps = (data.capabilities as Json | undefined) ?? {};
+        const lines = [
+          `(${text(data.count)} feasible of ${text(data.considered_total)} · source: ${text(caps.source)} · excluded ${text(data.excluded_count)})`,
+          ...items.map((item) => {
+            const reward = (item.reward as Json | undefined) ?? {};
+            const match = (item.match as Json | undefined) ?? {};
+            return (
+              `- ${text(item.title)} — ${text(item.operator)} | cost_tier: ${text(item.cost_tier)} | reward: ${text(reward.pool)}\n` +
+              `  why: ${Array.isArray(match.reasons) ? (match.reasons as unknown[]).map(text).join("; ") : ""}\n` +
+              `  deadline: ${text(item.deadline)}${item.deadline_in ? ` (in ${text(item.deadline_in)})` : ""} | ${text(item.source_url)}`
+            );
+          }),
+          excluded.length
+            ? `Excluded: ${excluded.slice(0, 6).map((e) => `${text(e.slug)} (${Array.isArray(e.blocked_by) ? (e.blocked_by as unknown[]).map(text).join(", ") : ""})`).join("; ")}`
+            : "",
+        ];
+        return ok(data, lines.filter(Boolean).join("\n"));
       }
 
       case "universe_search": {

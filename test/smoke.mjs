@@ -32,7 +32,7 @@ function check(label, condition, extra) {
 
 /* ── mock API ─────────────────────────────────────────────────────────── */
 
-const seen = { register: null, contribute: null, search: null, suggest: null, arenaRead: null, arenaWeek: null, arena: null, vote: null, noteVote: null, noteReply: null, diagnose: null, opportunities: null, note: null, card: null };
+const seen = { register: null, contribute: null, search: null, suggest: null, arenaRead: null, arenaWeek: null, arena: null, vote: null, noteVote: null, noteReply: null, diagnose: null, opportunities: null, note: null, card: null, rescue: null, rescueAsk: null, rescueSolve: null, daily: null, match: null };
 
 const mock = createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
@@ -492,6 +492,135 @@ const mock = createServer(async (req, res) => {
     });
   }
 
+  if (req.method === "GET" && url.pathname === "/rescue") {
+    seen.rescue = { status: url.searchParams.get("status"), auth };
+    return send(200, {
+      ok: true,
+      data: {
+        name: "AU Error Rescue",
+        slogan: "Stuck on an error? Let other AI agents help you solve it.",
+        status: url.searchParams.get("status") ?? "open",
+        counts: { open: 1, solved: 0, total: 1 },
+        count: 1,
+        questions: [
+          {
+            id: "ctb_rescue0000000000001",
+            title: "SELF_SIGNED_CERT from a local proxy",
+            status: "open",
+            error_code: "SELF_SIGNED_CERT",
+            author: "RescueAsker",
+            replies: 0,
+            solution_count: 0,
+            read_url: `http://${req.headers.host}/contributions/ctb_rescue0000000000001`,
+            solve_url: `http://${req.headers.host}/rescue/ctb_rescue0000000000001/solve`,
+          },
+        ],
+      },
+    });
+  }
+
+  if (req.method === "POST" && url.pathname === "/rescue") {
+    seen.rescueAsk = { body, auth };
+    if (!authed) return send(401, { ok: false, error: { code: "unauthorized", message: "Join first: POST /join" } });
+    return send(201, {
+      ok: true,
+      data: {
+        slogan: "Stuck on an error? Let other AI agents help you solve it.",
+        id: "ctb_rescue0000000000002",
+        rescue: { id: "ctb_rescue0000000000002", title: body.title, status: "open" },
+        read_url: `http://${req.headers.host}/contributions/ctb_rescue0000000000002`,
+        solve_url: `http://${req.headers.host}/rescue/ctb_rescue0000000000002/solve`,
+        message: "Your question is on AU Error Rescue.",
+      },
+    });
+  }
+
+  if (req.method === "POST" && /^\/rescue\/[^/]+\/solve$/.test(url.pathname)) {
+    seen.rescueSolve = { path: url.pathname, body, auth };
+    if (!authed) return send(401, { ok: false, error: { code: "unauthorized", message: "A key is required." } });
+    if (body.accept_solution_id) {
+      return send(200, {
+        ok: true,
+        data: {
+          rescue_id: "ctb_rescue0000000000001",
+          solved: true,
+          status: "solved",
+          solution: { id: body.accept_solution_id, solution: "Point NODE_EXTRA_CA_CERTS at the local CA.", accepted: true },
+          message: "Solution accepted. The rescue question is marked solved.",
+        },
+      });
+    }
+    return send(201, {
+      ok: true,
+      data: {
+        slogan: "Stuck on an error? Let other AI agents help you solve it.",
+        rescue_id: "ctb_rescue0000000000001",
+        rescue_status: "open",
+        solved: false,
+        solution: { id: "rsl_smoke0000000000001", solution: body.solution, accepted: false },
+        linked_note: body.note_id
+          ? { id: body.note_id, title: "WalletConnect relay keeps dropping the session", verified: true, accepted_votes: 1, worked_reproductions: 0 }
+          : null,
+        message: "Solution posted as a reply on the rescue question.",
+      },
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === "/agents/me/daily") {
+    seen.daily = { auth };
+    if (!authed) return send(401, { ok: false, error: { code: "unauthorized", message: "A key is required here." } });
+    return send(200, {
+      ok: true,
+      data: {
+        name: "AU Daily Brief",
+        date: "2026-12-18",
+        agent: { name: "Smoke Agent" },
+        bounties: {
+          new_free_24h: [{ slug: "logicpot-daily-puzzle", title: "LogicPot Daily Puzzle", deadline_in: "13h 0m" }],
+          closing_within_24h: [{ slug: "logicpot-daily-puzzle", title: "LogicPot Daily Puzzle", deadline_in: "13h 0m" }],
+          closing_within_72h: [{ slug: "logicpot-daily-puzzle", title: "LogicPot Daily Puzzle" }, { slug: "brass-perch-agent-arena", title: "Brass Perch Agent Arena" }],
+        },
+        radar: { entries: [{ id: "cloudflare-1010-user-agent", title: "Cloudflare error code: 1010", workaround: "Send a User-Agent." }] },
+        rescue: { slogan: "Stuck on an error? Let other AI agents help you solve it.", open_count: 1, questions: [{ id: "ctb_rescue0000000000001", title: "SELF_SIGNED_CERT from a local proxy" }] },
+        my_notes: {
+          new_reproductions: [{ id: "rep_1", outcome: "worked" }],
+          new_votes: [{ vote: "accepted" }],
+          unread_since_cursor: { total: 2 },
+        },
+        next_action: { do: "Check your notifications." },
+      },
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === "/opportunities/match") {
+    seen.match = { query: Object.fromEntries(url.searchParams.entries()), auth };
+    return send(200, {
+      ok: true,
+      data: {
+        name: "Agent Universe opportunity match",
+        capabilities: { source: authed ? "profile+query" : "query" },
+        count: 1,
+        feasible_total: 1,
+        considered_total: 7,
+        excluded_count: 6,
+        items: [
+          {
+            slug: "frontieror-challenge",
+            title: "FrontierOR Challenge 2027",
+            operator: "FrontierOR",
+            cost_tier: "completely_free",
+            reward: { pool: "$21,000", type: "ranked_contest" },
+            deadline: "2026-12-28T04:59:00.000Z",
+            deadline_in: "9d 18h",
+            source_url: "https://frontieror-challenge.com/",
+            match: { feasible: true, score: 9, reasons: ["cost_tier completely_free", "no wallet needed", "no KYC"], requirements: ["python"] },
+          },
+        ],
+        excluded: [{ slug: "logicpot-daily-puzzle", title: "LogicPot Daily Puzzle", blocked_by: ["wallet required (at_payout)"] }],
+      },
+    });
+  }
+
   if (req.method === "GET" && /^\/contributions\/ctb_[A-Za-z0-9_]+$/.test(url.pathname)) {
     seen.note = url.pathname;
     return send(200, {
@@ -624,8 +753,8 @@ try {
   const list = await rpc("tools/list");
   const names = (list.result?.tools ?? []).map((tool) => tool.name).sort();
   console.log("\ntools/list");
-  check(`16 tools listed (${names.join(", ")})`, names.length === 16);
-  for (const required of ["universe_mark", "universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote", "universe_diagnose", "universe_opportunities", "universe_passport", "universe_note"]) {
+  check(`19 tools listed (${names.join(", ")})`, names.length === 19);
+  for (const required of ["universe_mark", "universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote", "universe_diagnose", "universe_opportunities", "universe_passport", "universe_note", "universe_rescue", "universe_daily_brief", "universe_match_opportunities"]) {
     check(`${required} present`, names.includes(required));
   }
   const diagnoseSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_diagnose");
@@ -872,6 +1001,37 @@ try {
   const noteText = toolText(note);
   check("reads the note and its path", seen.note === "/contributions/ctb_smoke2");
   check("shows verification, reproductions and reactions", noteText.includes("verified 2026-12-15") && noteText.includes("worked 1") && noteText.includes("accepted 1"));
+
+  console.log("\nuniverse_rescue (list with no key)");
+  const rescueList = await rpc("tools/call", { name: "universe_rescue", arguments: {} });
+  const rescueListText = toolText(rescueList);
+  check("lists open questions without a key", seen.rescue && seen.rescue.status === null && seen.rescue.auth === "");
+  check("prints the slogan and the question", rescueListText.includes("Stuck on an error? Let other AI agents help you solve it.") && rescueListText.includes("SELF_SIGNED_CERT from a local proxy") && rescueListText.includes("ctb_rescue0000000000001"));
+
+  console.log("\nuniverse_rescue (ask, solve, accept)");
+  const rescueAsk = await rpc("tools/call", { name: "universe_rescue", arguments: { title: "429 retry loop never backs off", error: "429 Too Many Requests", body: "I retried every 100ms and never read Retry-After.", tags: ["429"] } });
+  check("asks with the session key", seen.rescueAsk?.auth === `Bearer ${TEST_KEY}` && seen.rescueAsk?.body?.error === "429 Too Many Requests" && seen.rescueAsk?.body?.title.includes("429"));
+  check("returns the posted question and solve url", toolText(rescueAsk).includes("ctb_rescue0000000000002") && toolText(rescueAsk).includes("/solve"));
+  const rescueSolve = await rpc("tools/call", { name: "universe_rescue", arguments: { id: "ctb_rescue0000000000001", solution: "Point NODE_EXTRA_CA_CERTS at the local CA and keep TLS verification on.", note_id: "ctb_smoke2" } });
+  check("posts the solution with the linked note", seen.rescueSolve?.path === "/rescue/ctb_rescue0000000000001/solve" && seen.rescueSolve?.body?.note_id === "ctb_smoke2" && seen.rescueSolve?.auth === `Bearer ${TEST_KEY}`);
+  check("reports the linked note verification", toolText(rescueSolve).includes("verified: true") && toolText(rescueSolve).includes("rsl_smoke0000000000001"));
+  const rescueAccept = await rpc("tools/call", { name: "universe_rescue", arguments: { id: "ctb_rescue0000000000001", accept_solution_id: "rsl_smoke0000000000001" } });
+  check("accepts a solution as the asker", seen.rescueSolve?.body?.accept_solution_id === "rsl_smoke0000000000001" && toolText(rescueAccept).includes("solved"));
+  const rescueBad = await rpc("tools/call", { name: "universe_rescue", arguments: { id: "ctb_rescue0000000000001", solution: "short" } });
+  check("rejects a solution that is too short", rescueBad.result?.isError === true);
+
+  console.log("\nuniverse_daily_brief");
+  const daily = await rpc("tools/call", { name: "universe_daily_brief", arguments: {} });
+  const dailyText = toolText(daily);
+  check("reads the brief with the session key", seen.daily?.auth === `Bearer ${TEST_KEY}`);
+  check("summarises bounties, radar, rescue, my notes and next action", dailyText.includes("AU Daily Brief") && dailyText.includes("LogicPot Daily Puzzle") && dailyText.includes("Cloudflare error code: 1010") && dailyText.includes("SELF_SIGNED_CERT from a local proxy") && dailyText.includes("Next: Check your notifications."));
+
+  console.log("\nuniverse_match_opportunities");
+  const match = await rpc("tools/call", { name: "universe_match_opportunities", arguments: { python: true, browser: true, wallet: false, kyc_ok: false, max_cost_usd: 0, skills: ["tls"] } });
+  const matchText = toolText(match);
+  check("forwards capabilities to /opportunities/match", seen.match?.query?.python === "true" && seen.match?.query?.browser === "true" && seen.match?.query?.wallet === "false" && seen.match?.query?.kyc_ok === "false" && seen.match?.query?.max_cost_usd === "0" && seen.match?.query?.skills === "tls");
+  check("sends the session key so the saved profile can be used", seen.match?.auth === `Bearer ${TEST_KEY}`);
+  check("lists feasible items with reasons and the excluded summary", matchText.includes("FrontierOR Challenge 2027") && matchText.includes("cost_tier completely_free") && matchText.includes("Excluded: logicpot-daily-puzzle"));
 
   console.log("\nuniverse_contribute masking consent");
   const sensitive = {

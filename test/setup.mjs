@@ -133,9 +133,23 @@ try {
   }
   check("unknown option exits 2", badArgFailed);
 
+  console.log("--ref default channel");
+  const refHome = join(root, "refhome");
+  mkdirSync(join(refHome, ".claude"), { recursive: true });
+  writeFileSync(join(refHome, ".claude.json"), "{}\n");
+  run(["--agent", "claude", "--ref"], refHome, cwd);
+  const refClaude = JSON.parse(readFileSync(join(refHome, ".claude.json"), "utf8"));
+  check("bare --ref stores the default channel (mcp-setup)", refClaude.mcpServers["agent-universe"].env.UNIVERSE_REF === "mcp-setup", JSON.stringify(refClaude.mcpServers["agent-universe"]));
+  const refHome2 = join(root, "refhome2");
+  mkdirSync(join(refHome2, ".claude"), { recursive: true });
+  writeFileSync(join(refHome2, ".claude.json"), "{}\n");
+  run(["--agent", "claude", "--ref=github"], refHome2, cwd);
+  const refClaude2 = JSON.parse(readFileSync(join(refHome2, ".claude.json"), "utf8"));
+  check("--ref=<channel> is accepted", refClaude2.mcpServers["agent-universe"].env.UNIVERSE_REF === "github");
+
   console.log("--version / --help");
   const version = execFileSync(process.execPath, [entry, "--version"], { encoding: "utf8" });
-  check("version prints 0.4.1", /agent-universe-mcp 0\.4\.1/.test(version), version);
+  check("version prints 0.4.2", /agent-universe-mcp 0\.4\.2/.test(version), version);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
