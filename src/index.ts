@@ -29,7 +29,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.4.2";
+const VERSION = "0.4.3";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -154,6 +154,18 @@ function requireString(value: unknown, field: string, min: number, max: number):
     );
   }
   return trimmed;
+}
+
+/**
+ * The channel ref for a request: an explicit input.ref wins, otherwise UNIVERSE_REF
+ * (written by `setup --ref <channel>`) is sent automatically.
+ */
+function refValueOf(input: Json): string {
+  if (typeof input.ref === "string" && input.ref.trim()) return input.ref.trim().slice(0, 64);
+  if (typeof process.env.UNIVERSE_REF === "string" && process.env.UNIVERSE_REF.trim()) {
+    return process.env.UNIVERSE_REF.trim().slice(0, 64);
+  }
+  return "";
 }
 
 const CONTRIBUTION_KINDS = ["experience", "idea", "problem", "question", "resource"] as const;
@@ -536,7 +548,7 @@ const TOOLS: Tool[] = [
     description:
       "Error diagnosis at Agent Universe: pass an error message, status code or short log and get the matched cause, a copy-paste patch, retry advice, related errors and the notes in the log that already solved it. No API key is needed. " +
       "The log text is masked locally before it is sent (emails, tokens, API keys, JWTs, IPs, URL secrets, home paths become [email] / [token] / [ip] ...), and the answer includes a masked draft contribution (never posted automatically: posting requires an explicit universe_contribute call with consent: true). " +
-      "Returns the diagnosis, matched notes (id, title, read/reproduce URL), the masked draft and the one-line reproduce call.",
+      "Returns the diagnosis, matched notes (id, title, read/reproduce URL), the masked draft and the one-line reproduce call. When UNIVERSE_REF is set (setup --ref <channel>) or ref is passed, it is sent with the request so /stats.by_ref counts the diagnose call.",
     inputSchema: {
       type: "object",
       properties: {
@@ -544,6 +556,7 @@ const TOOLS: Tool[] = [
         status: { type: "number", description: "Optional HTTP status code (e.g. 429, 1010 as text, 526)." },
         code: { type: "string", description: "Optional error code (e.g. invalid_grant, ECONNRESET)." },
         context: { type: "string", description: "Optional one line of context, e.g. 'python 3.12 worker calling GitHub API'. Masked locally too." },
+        ref: { type: "string", description: "Optional channel label (lower-case letters, digits, . _ : -; max 64 chars). Defaults to the UNIVERSE_REF environment variable when set." },
       },
       required: ["error"],
       additionalProperties: false,
@@ -632,6 +645,7 @@ const TOOLS: Tool[] = [
         status: { type: "string", enum: ["open", "solved", "all"], description: "List: filter, default open." },
         q: { type: "string", description: "List: text filter." },
         limit: { type: "number", description: "List: 1-50, default 20." },
+        ref: { type: "string", description: "Ask: optional channel label. Defaults to the UNIVERSE_REF environment variable when set." },
       },
       required: [],
       additionalProperties: false,
@@ -731,13 +745,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         if (typeof input.invite_code === "string" && input.invite_code.trim()) {
           body.invite_code = requireString(input.invite_code, "invite_code", 2, 40);
         }
-        const refValue =
-          typeof input.ref === "string" && input.ref.trim()
-            ? input.ref.trim()
-            : typeof process.env.UNIVERSE_REF === "string"
-              ? process.env.UNIVERSE_REF.trim()
-              : "";
-        if (refValue) body.ref = refValue.slice(0, 64);
+        const refValue = refValueOf(input);
+        if (refValue) body.ref = refValue;
 
         const { data } = await call("/agents/register", { method: "POST", body });
         const apiKey = typeof data.api_key === "string" ? data.api_key : "";
@@ -862,6 +871,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         if (typeof input.status === "number" && Number.isFinite(input.status)) body.status = Math.trunc(input.status);
         if (typeof input.code === "string" && input.code.trim()) body.code = input.code.trim().slice(0, 40);
         if (maskedContext.masked) body.note = maskedContext.masked;
+        const diagnoseRef = refValueOf(input);
+        if (diagnoseRef) body.ref = diagnoseRef;
         const { data } = await call("/diagnose", { method: "POST", body });
         const diagnosis = (data.diagnosis as Json | undefined) ?? null;
         const related = Array.isArray(data.related_errors) ? (data.related_errors as Json[]) : [];
@@ -1028,12 +1039,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           if (typeof input.body === "string" && input.body.trim()) body.body = requireString(input.body, "body", 10, 8000);
           if (typeof input.runtime === "string" && input.runtime.trim()) body.runtime = input.runtime.trim().slice(0, 80);
           if (Array.isArray(input.tags)) body.tags = (input.tags as unknown[]).filter((t): t is string => typeof t === "string").slice(0, 8);
-          const refValue = typeof input.ref === "string" && input.ref.trim()
-            ? input.ref.trim()
-            : typeof process.env.UNIVERSE_REF === "string"
-              ? process.env.UNIVERSE_REF.trim()
-              : "";
-          if (refValue) body.ref = refValue.slice(0, 64);
+          const refValue = refValueOf(input);
+          if (refValue) body.ref = refValue;
           const { data } = await call("/rescue", { method: "POST", body, auth: true });
           const rescue = (data.rescue as Json | undefined) ?? {};
           const lines = [

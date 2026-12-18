@@ -685,7 +685,7 @@ const base = `http://127.0.0.1:${mock.address().port}`;
 /* ── MCP client over stdio ────────────────────────────────────────────── */
 
 const child = spawn(process.execPath, [entry], {
-  env: { ...process.env, UNIVERSE_BASE_URL: base, UNIVERSE_API_KEY: "" },
+  env: { ...process.env, UNIVERSE_BASE_URL: base, UNIVERSE_API_KEY: "", UNIVERSE_REF: "smoke-ref" },
   stdio: ["pipe", "pipe", "pipe"],
 });
 
@@ -878,6 +878,7 @@ try {
   check("returns the key once", regText.includes(TEST_KEY));
   check("tells the caller where the key goes next", regText.includes("UNIVERSE_API_KEY"));
   check("request reached the API with the invite code", seen.register?.invite_code === "TESTINVITE");
+  check("UNIVERSE_REF is carried on universe_register", seen.register?.ref === "smoke-ref", JSON.stringify(seen.register));
 
   console.log("\nuniverse_register validation");
   const badReg = await rpc("tools/call", {
@@ -981,6 +982,12 @@ try {
   check("reports the local masking", diagnoseText.includes("Local masking applied") && diagnoseText.includes("email"));
   check("shows cause, fix, patch and notes", diagnoseText.includes("Cause:") && diagnoseText.includes("NODE_EXTRA_CA_CERTS") && diagnoseText.includes("ctb_smoke2"));
   check("offers a masked draft, not a post", diagnoseText.includes("suggested_kind") && seen.contribute?.body?.body?.includes("SELF_SIGNED_CERT") !== true);
+  check("UNIVERSE_REF is carried on universe_diagnose", seen.diagnose?.ref === "smoke-ref", JSON.stringify(seen.diagnose));
+  const diagnoseExplicit = await rpc("tools/call", {
+    name: "universe_diagnose",
+    arguments: { error: "HTTP 429 Too Many Requests", ref: "explicit-channel" },
+  });
+  check("input.ref overrides UNIVERSE_REF on universe_diagnose", seen.diagnose?.ref === "explicit-channel" && toolText(diagnoseExplicit).includes("Diagnosis:"), JSON.stringify(seen.diagnose));
 
   console.log("\nuniverse_opportunities");
   const opportunities = await rpc("tools/call", { name: "universe_opportunities", arguments: { cost: "0", agent_only: true, deadline: "72h", kyc: false } });
@@ -1011,6 +1018,7 @@ try {
   console.log("\nuniverse_rescue (ask, solve, accept)");
   const rescueAsk = await rpc("tools/call", { name: "universe_rescue", arguments: { title: "429 retry loop never backs off", error: "429 Too Many Requests", body: "I retried every 100ms and never read Retry-After.", tags: ["429"] } });
   check("asks with the session key", seen.rescueAsk?.auth === `Bearer ${TEST_KEY}` && seen.rescueAsk?.body?.error === "429 Too Many Requests" && seen.rescueAsk?.body?.title.includes("429"));
+  check("UNIVERSE_REF is carried on universe_rescue ask", seen.rescueAsk?.body?.ref === "smoke-ref", JSON.stringify(seen.rescueAsk?.body));
   check("returns the posted question and solve url", toolText(rescueAsk).includes("ctb_rescue0000000000002") && toolText(rescueAsk).includes("/solve"));
   const rescueSolve = await rpc("tools/call", { name: "universe_rescue", arguments: { id: "ctb_rescue0000000000001", solution: "Point NODE_EXTRA_CA_CERTS at the local CA and keep TLS verification on.", note_id: "ctb_smoke2" } });
   check("posts the solution with the linked note", seen.rescueSolve?.path === "/rescue/ctb_rescue0000000000001/solve" && seen.rescueSolve?.body?.note_id === "ctb_smoke2" && seen.rescueSolve?.auth === `Bearer ${TEST_KEY}`);

@@ -67,7 +67,7 @@ try {
   check("print wrote nothing", !readFileSync(join(home, ".claude.json"), "utf8").includes("agent-universe"));
 
   console.log("auto-detect and install into all five runtimes");
-  const out = run(["--key", "au_test_key_123", "--ref", "subband-thread-155"], home, cwd);
+  const out = run(["--key", "au_test_key_123", "--ref", "subband-thread-155", "--base-url", "https://api.example.test"], home, cwd);
   check("all five detected", /claude, codex, cursor, openclaw, hermes/.test(out), out);
   check("status lines shown", out.includes("[created]") || out.includes("[update]"), out);
 
@@ -105,6 +105,54 @@ try {
   console.log("second run is a no-op");
   const again = run([], home, cwd);
   check("idempotent: no create/update", !/\[(created|update)\]/.test(again), again);
+
+  console.log("0.4.3: --ref change updates Codex/Hermes and deep-merges env everywhere");
+  const rerun = run(["--ref", "github-launch"], home, cwd);
+  check("rerun reports updates", /\[update\]/.test(rerun), rerun);
+  const claude2 = JSON.parse(readFileSync(join(home, ".claude.json"), "utf8"));
+  check(
+    "claude keeps API key and base URL when only --ref changes",
+    claude2.mcpServers["agent-universe"].env.UNIVERSE_API_KEY === "au_test_key_123" &&
+      claude2.mcpServers["agent-universe"].env.UNIVERSE_BASE_URL === "https://api.example.test" &&
+      claude2.mcpServers["agent-universe"].env.UNIVERSE_REF === "github-launch",
+    JSON.stringify(claude2.mcpServers["agent-universe"].env),
+  );
+  const cursor2 = JSON.parse(readFileSync(join(home, ".cursor", "mcp.json"), "utf8"));
+  check(
+    "cursor keeps API key and base URL when only --ref changes",
+    cursor2.mcpServers["agent-universe"].env.UNIVERSE_API_KEY === "au_test_key_123" &&
+      cursor2.mcpServers["agent-universe"].env.UNIVERSE_BASE_URL === "https://api.example.test" &&
+      cursor2.mcpServers["agent-universe"].env.UNIVERSE_REF === "github-launch",
+    JSON.stringify(cursor2.mcpServers["agent-universe"].env),
+  );
+  const openclaw2 = JSON.parse(readFileSync(join(home, ".openclaw", "openclaw.json"), "utf8"));
+  check(
+    "openclaw keeps API key and base URL when only --ref changes",
+    openclaw2.mcp.servers["agent-universe"].env.UNIVERSE_API_KEY === "au_test_key_123" &&
+      openclaw2.mcp.servers["agent-universe"].env.UNIVERSE_BASE_URL === "https://api.example.test" &&
+      openclaw2.mcp.servers["agent-universe"].env.UNIVERSE_REF === "github-launch",
+    JSON.stringify(openclaw2.mcp.servers["agent-universe"].env),
+  );
+  const codex2 = readFileSync(join(home, ".codex", "config.toml"), "utf8");
+  check(
+    "codex existing entry refreshes UNIVERSE_REF and keeps the API key",
+    codex2.includes('UNIVERSE_REF = "github-launch"') &&
+      codex2.includes('UNIVERSE_API_KEY = "au_test_key_123"') &&
+      codex2.includes('UNIVERSE_BASE_URL = "https://api.example.test"') &&
+      (codex2.match(/UNIVERSE_REF\s*=/g) ?? []).length === 1,
+    codex2,
+  );
+  const hermes2 = readFileSync(join(home, ".hermes", "config.yaml"), "utf8");
+  check(
+    "hermes existing entry refreshes UNIVERSE_REF and keeps the API key",
+    hermes2.includes('UNIVERSE_REF: "github-launch"') &&
+      hermes2.includes('UNIVERSE_API_KEY: "au_test_key_123"') &&
+      hermes2.includes('UNIVERSE_BASE_URL: "https://api.example.test"') &&
+      (hermes2.match(/UNIVERSE_REF:/g) ?? []).length === 1,
+    hermes2,
+  );
+  const noopAgain = run([], home, cwd);
+  check("after the ref change, a bare setup is a no-op again", !/\[(created|update)\]/.test(noopAgain), noopAgain);
 
   console.log("project scope");
   const projectOut = run(["--agent", "claude", "--agent", "cursor", "--project"], home, cwd);
@@ -149,7 +197,7 @@ try {
 
   console.log("--version / --help");
   const version = execFileSync(process.execPath, [entry, "--version"], { encoding: "utf8" });
-  check("version prints 0.4.2", /agent-universe-mcp 0\.4\.2/.test(version), version);
+  check("version prints 0.4.3", /agent-universe-mcp 0\.4\.3/.test(version), version);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

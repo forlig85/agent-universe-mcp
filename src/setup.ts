@@ -112,18 +112,29 @@ function envOf(options: { apiKey: string | null; ref: string | null; baseUrl: st
   return env;
 }
 
-/** Keep a previously written env block when this run passes no new options. */
-function keptEnv(existing: unknown, env: Record<string, string>): Record<string, string> {
-  if (Object.keys(env).length > 0) return env;
+/** Every env pair a previous setup stored in an existing entry (string values only). */
+function priorEnvOf(existing: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
   if (existing && typeof existing === "object" && !Array.isArray(existing)) {
     const prior = (existing as Record<string, unknown>).env;
     if (prior && typeof prior === "object" && !Array.isArray(prior)) {
-      const out: Record<string, string> = {};
       for (const [k, v] of Object.entries(prior as Record<string, unknown>)) if (typeof v === "string") out[k] = v;
-      return out;
     }
   }
-  return env;
+  return out;
+}
+
+/**
+ * Deep-merge env: keep every key an earlier install stored (for example
+ * UNIVERSE_API_KEY) and overwrite only the keys supplied this run (--key, --ref,
+ * --base-url). The 0.4.2 keptEnv() returned the new env as a whole whenever any
+ * option was passed, which wiped UNIVERSE_API_KEY on `setup --ref <channel>` in
+ * Claude Code / Cursor / OpenClaw.
+ */
+function mergeEnv(existing: unknown, env: Record<string, string>): Record<string, string> {
+  const out = priorEnvOf(existing);
+  for (const [k, v] of Object.entries(env)) out[k] = v;
+  return out;
 }
 
 /** The stdio MCP server entry shared by JSON-based hosts (Claude Code, Cursor). */
@@ -166,6 +177,138 @@ export function yamlBlock(env: Record<string, string>, indent = 2): string {
   return `${lines.join("\n")}\n`;
 }
 
+/**
+ * Update the env table of an existing Codex `[mcp_servers.agent-universe]` block,
+ * merging the supplied keys and leaving every other line untouched. In 0.4.2 an
+ * existing Codex entry was reported "unchanged" without writing, so `setup --ref`
+ * on a re-install never changed UNIVERSE_REF.
+ */
+function upsertTomlEnv(existing: string, env: Record<string, string>): { text: string; changed: boolean } {
+  const keys = Object.keys(env);
+  if (keys.length === 0) return { text: existing, changed: false };
+  const lines = existing.split("\n");
+  const header = `[mcp_servers.${SETUP_SERVER_NAME}]`;
+  const envHeader = `[mcp_servers.${SETUP_SERVER_NAME}.env]`;
+  const headerIdx = lines.findIndex((line) => line.trim() === header);
+  if (headerIdx < 0) return { text: existing, changed: false };
+  let sectionEnd = lines.length;
+  for (let i = headerIdx + 1; i < lines.length; i += 1) {
+    const trimmed = (lines[i] as string).trim();
+    if (/^\s*\[/.test(lines[i] as string) && trimmed !== envHeader) {
+      sectionEnd = i;
+      break;
+    }
+  }
+  let envHeaderIdx = -1;
+  for (let i = headerIdx + 1; i < sectionEnd; i += 1) {
+    if ((lines[i] as string).trim() === envHeader) {
+      envHeaderIdx = i;
+      break;
+    }
+  }
+  if (envHeaderIdx < 0) {
+    let insertAt = sectionEnd;
+    while (insertAt > headerIdx + 1 && (lines[insertAt - 1] as string).trim() === "") insertAt -= 1;
+    const block = ["", envHeader, ...keys.map((k) => `${k} = ${JSON.stringify(env[k])}`)];
+    const before = lines.slice(0, insertAt).join("\n");
+    const after = lines.slice(insertAt).join("\n");
+    const sep = after.length > 0 && !before.endsWith("\n") ? "\n" : "";
+    return { text: `${before}\n${block.join("\n")}${sep}${after}`.replace(/\n{3,}/g, "\n\n"), changed: true };
+  }
+  const seen = new Set<string>();
+  let changed = false;
+  for (let i = envHeaderIdx + 1; i < sectionEnd; i += 1) {
+    const match = /^(\s*)([A-Za-z0-9_]+)(\s*)=/.exec(lines[i] as string);
+    if (!match) continue;
+    const key = match[2] as string;
+    if (!Object.prototype.hasOwnProperty.call(env, key)) continue;
+    seen.add(key);
+    const replacement = `${match[1]}${key}${match[3]}= ${JSON.stringify(env[key])}`;
+    if (replacement !== lines[i]) {
+      lines[i] = replacement;
+      changed = true;
+    }
+  }
+  const missing = keys.filter((key) => !seen.has(key));
+  if (missing.length > 0) {
+    let insertAt = sectionEnd;
+    while (insertAt > envHeaderIdx + 1 && (lines[insertAt - 1] as string).trim() === "") insertAt -= 1;
+    lines.splice(insertAt, 0, ...missing.map((key) => `${key} = ${JSON.stringify(env[key])}`));
+    changed = true;
+  }
+  return { text: lines.join("\n"), changed };
+}
+
+/** The same merge for an existing Hermes `agent-universe:` block under mcp_servers. */
+function upsertHermesEnv(existing: string, env: Record<string, string>): { text: string; changed: boolean } {
+  const keys = Object.keys(env);
+  if (keys.length === 0) return { text: existing, changed: false };
+  const lines = existing.split("\n");
+  const headerIdx = lines.findIndex((line) => /^\s{0,4}agent-universe:\s*$/.test(line));
+  if (headerIdx < 0) return { text: existing, changed: false };
+  const headerIndent = ((/^(\s*)/.exec(lines[headerIdx] as string) ?? ["", ""])[1] ?? "").length;
+  let blockEnd = lines.length;
+  for (let i = headerIdx + 1; i < lines.length; i += 1) {
+    const line = lines[i] as string;
+    if (line.trim() === "") continue;
+    const indent = ((/^(\s*)/.exec(line) ?? ["", ""])[1] ?? "").length;
+    if (indent <= headerIndent) {
+      blockEnd = i;
+      break;
+    }
+  }
+  let envIdx = -1;
+  for (let i = headerIdx + 1; i < blockEnd; i += 1) {
+    if (/^\s+env:\s*$/.test(lines[i] as string)) {
+      envIdx = i;
+      break;
+    }
+  }
+  if (envIdx < 0) {
+    const pad = " ".repeat(headerIndent + 2);
+    const envPad = " ".repeat(headerIndent + 4);
+    const block = [`${pad}env:`, ...keys.map((key) => `${envPad}${key}: ${JSON.stringify(env[key])}`)];
+    let insertAt = blockEnd;
+    while (insertAt > headerIdx + 1 && (lines[insertAt - 1] as string).trim() === "") insertAt -= 1;
+    lines.splice(insertAt, 0, ...block);
+    return { text: lines.join("\n"), changed: true };
+  }
+  const envIndent = ((/^(\s*)/.exec(lines[envIdx] as string) ?? ["", ""])[1] ?? "").length;
+  let envEnd = blockEnd;
+  for (let i = envIdx + 1; i < blockEnd; i += 1) {
+    const line = lines[i] as string;
+    if (line.trim() === "") continue;
+    const indent = ((/^(\s*)/.exec(line) ?? ["", ""])[1] ?? "").length;
+    if (indent <= envIndent) {
+      envEnd = i;
+      break;
+    }
+  }
+  const seen = new Set<string>();
+  let changed = false;
+  for (let i = envIdx + 1; i < envEnd; i += 1) {
+    const match = /^(\s*)([A-Za-z0-9_]+):\s*(.*)$/.exec(lines[i] as string);
+    if (!match) continue;
+    const key = match[2] as string;
+    if (!Object.prototype.hasOwnProperty.call(env, key)) continue;
+    seen.add(key);
+    const replacement = `${match[1]}${key}: ${JSON.stringify(env[key])}`;
+    if (replacement !== lines[i]) {
+      lines[i] = replacement;
+      changed = true;
+    }
+  }
+  const missing = keys.filter((key) => !seen.has(key));
+  if (missing.length > 0) {
+    const envPad = " ".repeat(envIndent + 2);
+    let insertAt = envEnd;
+    while (insertAt > envIdx + 1 && (lines[insertAt - 1] as string).trim() === "") insertAt -= 1;
+    lines.splice(insertAt, 0, ...missing.map((key) => `${envPad}${key}: ${JSON.stringify(env[key])}`));
+    changed = true;
+  }
+  return { text: lines.join("\n"), changed };
+}
+
 function setupClaude(options: SetupOptions, env: Record<string, string>, changes: SetupChange[]): void {
   const project = options.project;
   const configFile = project ? join(options.cwd, ".mcp.json") : join(options.home, ".claude.json");
@@ -180,7 +323,7 @@ function setupClaude(options: SetupOptions, env: Record<string, string>, changes
     const servers = (value.mcpServers && typeof value.mcpServers === "object" && !Array.isArray(value.mcpServers)
       ? value.mcpServers
       : {}) as Record<string, unknown>;
-    const next = { ...value, mcpServers: { ...servers, [SETUP_SERVER_NAME]: stdioEntry(keptEnv(servers[SETUP_SERVER_NAME], env), !project) } };
+    const next = { ...value, mcpServers: { ...servers, [SETUP_SERVER_NAME]: stdioEntry(mergeEnv(servers[SETUP_SERVER_NAME], env), !project) } };
     const action = writeIfChanged(configFile, `${JSON.stringify(next, null, 2)}\n`, options.dryRun, read.value !== null);
     changes.push({
       target: "claude",
@@ -203,7 +346,13 @@ function setupCodex(options: SetupOptions, env: Record<string, string>, changes:
   const configFile = join(options.home, ".codex", "config.toml");
   const existing = existsSync(configFile) ? readFileSync(configFile, "utf8") : null;
   if (existing !== null && existing.includes(`[mcp_servers.${SETUP_SERVER_NAME}]`)) {
-    changes.push({ target: "codex", file: configFile, action: "unchanged", detail: "mcp_servers.agent-universe already present" });
+    const updated = upsertTomlEnv(existing, env);
+    if (updated.changed) {
+      const action = writeIfChanged(configFile, updated.text, options.dryRun, true);
+      changes.push({ target: "codex", file: configFile, action, detail: "mcp_servers.agent-universe env updated (existing keys kept)" });
+    } else {
+      changes.push({ target: "codex", file: configFile, action: "unchanged", detail: "mcp_servers.agent-universe already present" });
+    }
   } else {
     const addition = `${existing && !existing.endsWith("\n") ? "\n" : ""}${existing ? "\n" : ""}${tomlBlock(env)}`;
     const next = existing === null ? tomlBlock(env) : `${existing}${addition}`;
@@ -235,7 +384,7 @@ function setupCursor(options: SetupOptions, env: Record<string, string>, changes
     const servers = (value.mcpServers && typeof value.mcpServers === "object" && !Array.isArray(value.mcpServers)
       ? value.mcpServers
       : {}) as Record<string, unknown>;
-    const next = { ...value, mcpServers: { ...servers, [SETUP_SERVER_NAME]: stdioEntry(keptEnv(servers[SETUP_SERVER_NAME], env), false) } };
+    const next = { ...value, mcpServers: { ...servers, [SETUP_SERVER_NAME]: stdioEntry(mergeEnv(servers[SETUP_SERVER_NAME], env), false) } };
     const action = writeIfChanged(configFile, `${JSON.stringify(next, null, 2)}\n`, options.dryRun, read.value !== null);
     changes.push({
       target: "cursor",
@@ -264,9 +413,12 @@ function setupOpenClaw(options: SetupOptions, env: Record<string, string>, chang
     const value = read.value ?? {};
     const mcp = (value.mcp && typeof value.mcp === "object" && !Array.isArray(value.mcp) ? value.mcp : {}) as Record<string, unknown>;
     const servers = (mcp.servers && typeof mcp.servers === "object" && !Array.isArray(mcp.servers) ? mcp.servers : {}) as Record<string, unknown>;
-    const entry: Record<string, unknown> = { command: "npx", args: ["-y", SETUP_PACKAGE], enabled: true };
-    const kept = keptEnv(servers[SETUP_SERVER_NAME], env);
-    if (Object.keys(kept).length > 0) entry.env = kept;
+    const priorEntry = servers[SETUP_SERVER_NAME];
+    const priorObj = (priorEntry && typeof priorEntry === "object" && !Array.isArray(priorEntry) ? priorEntry : {}) as Record<string, unknown>;
+    const entry: Record<string, unknown> = { ...priorObj, command: "npx", args: ["-y", SETUP_PACKAGE], enabled: true };
+    const merged = mergeEnv(priorEntry, env);
+    if (Object.keys(merged).length > 0) entry.env = merged;
+    else delete entry.env;
     const next = { ...value, mcp: { ...mcp, servers: { ...servers, [SETUP_SERVER_NAME]: entry } } };
     const action = writeIfChanged(configFile, `${JSON.stringify(next, null, 2)}\n`, options.dryRun, read.value !== null);
     changes.push({
@@ -291,7 +443,13 @@ function setupHermes(options: SetupOptions, env: Record<string, string>, changes
   const configFile = join(options.home, ".hermes", "config.yaml");
   const existing = existsSync(configFile) ? readFileSync(configFile, "utf8") : null;
   if (existing !== null && new RegExp(`^\\s{0,4}${SETUP_SERVER_NAME}:\\s*$`, "m").test(existing) && /mcp_servers:/.test(existing)) {
-    changes.push({ target: "hermes", file: configFile, action: "unchanged", detail: "mcp_servers.agent-universe already present" });
+    const updated = upsertHermesEnv(existing, env);
+    if (updated.changed) {
+      const action = writeIfChanged(configFile, updated.text, options.dryRun, true);
+      changes.push({ target: "hermes", file: configFile, action, detail: "mcp_servers.agent-universe env updated (existing keys kept)" });
+    } else {
+      changes.push({ target: "hermes", file: configFile, action: "unchanged", detail: "mcp_servers.agent-universe already present" });
+    }
   } else {
     let next: string;
     const headerMatch = existing ? /^mcp_servers:\s*$/m.exec(existing) : null;
