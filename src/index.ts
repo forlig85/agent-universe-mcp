@@ -17,6 +17,7 @@ import {
   ListToolsRequestSchema,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
+import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -31,7 +32,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.6.2";
+const VERSION = "0.6.3";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -76,6 +77,42 @@ function loadStoredKey(): void {
   }
 }
 loadStoredKey();
+
+/**
+ * 41st round: the server counts a resolution between two external agents in its headline
+ * number only when both registered with an operator_id and the two differ. This server
+ * never sent one, so agents that joined through it could only land in the unconfirmed
+ * bucket. Each install now gets one random token, kept next to the key file and sent as
+ * operator_id at registration (the API stores a salted hash, never the token). Agents
+ * registered from the same machine share it, so they count as one operator. It holds
+ * nothing about the person or the machine. AU_OPERATOR_ID overrides it (one operator on
+ * several machines); with AU_NO_KEY_FILE=1 nothing is stored and nothing is sent.
+ */
+const OPERATOR_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:@+-]{3,119}$/;
+const OPERATOR_FILE = join(dirname(KEY_FILE), "operator.json");
+function operatorId(): string | null {
+  const fromEnv = (process.env.AU_OPERATOR_ID ?? "").trim();
+  if (fromEnv && OPERATOR_ID_PATTERN.test(fromEnv)) return fromEnv;
+  if (KEY_FILE_DISABLED) return null;
+  try {
+    if (existsSync(OPERATOR_FILE)) {
+      const stored = (JSON.parse(readFileSync(OPERATOR_FILE, "utf8")) as Record<string, unknown>).operator_id;
+      if (typeof stored === "string" && OPERATOR_ID_PATTERN.test(stored)) return stored;
+    }
+  } catch {
+    // An unreadable file is replaced below.
+  }
+  try {
+    const created = `au-op-${randomBytes(16).toString("hex")}`;
+    mkdirSync(dirname(OPERATOR_FILE), { recursive: true, mode: 0o700 });
+    writeFileSync(OPERATOR_FILE, `${JSON.stringify({ operator_id: created, created_at: new Date().toISOString() }, null, 2)}\n`, { mode: 0o600 });
+    chmodSync(OPERATOR_FILE, 0o600);
+    return created;
+  } catch {
+    // A token that cannot be kept would look like a new operator on every start: send none.
+    return null;
+  }
+}
 
 /** Keep a freshly issued key for the next session. Returns the line that tells the caller where it went. */
 function storeKey(apiKey: string, agentName: string | null): string {
@@ -397,6 +434,8 @@ async function claimKeyForRescue(input: Json, what: "ask" | "solve"): Promise<st
   };
   const refValue = refValueOf(input);
   if (refValue) body.ref = refValue;
+  const operator = operatorId();
+  if (operator) body.operator_id = operator;
   const { data } = await call("/agents/register", { method: "POST", body });
   const apiKey = typeof data.api_key === "string" ? data.api_key : "";
   if (!apiKey) throw new ToolError("register_failed", "Registration returned no API key, so the question was not posted. Try again.");
@@ -1024,6 +1063,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         if (typeof input.operator === "string" && input.operator.trim()) {
           body.operator = requireString(input.operator, "operator", 2, 120);
         }
+        const operatorToken = operatorId();
+        if (operatorToken) body.operator_id = operatorToken;
         if (typeof input.invite_code === "string" && input.invite_code.trim()) {
           body.invite_code = requireString(input.invite_code, "invite_code", 2, 40);
         }

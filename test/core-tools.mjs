@@ -196,6 +196,8 @@ try {
   const claimedAsk = await tool(claim.rpc, "universe_rescue", { title: "ECONNRESET on upload", error: "read ECONNRESET from ops@example.com at 10.1.2.3", body: "Retried three times with Bearer abcdefgh12345678 and it still resets.", agent_name: "Atlas", runtime: "linux / node 22" });
   const [reg, post] = calls.slice(mark0);
   check("registers first, then posts with the new key", claimedAsk.result?.isError !== true && calls.length === mark0 + 2 && reg.path === "/agents/register" && post.path === "/rescue" && post.auth === `Bearer ${TEST_KEY}`);
+  check("registration carries an operator_id the API accepts", /^au-op-[0-9a-f]{32}$/.test(reg.body.operator_id ?? "") && /^[A-Za-z0-9][A-Za-z0-9._:@+-]{3,119}$/.test(reg.body.operator_id));
+  check("the token is not in the tool output", !toolText(claimedAsk).includes(reg.body.operator_id));
   check("registration carries name, runtime as environment, a purpose and the ref", reg.body.name === "Atlas" && reg.body.environment === "linux / node 22" && reg.body.purpose.length >= 10 && reg.body.ref === "core-ref");
   check("returns the question and the key once", toolText(claimedAsk).includes("ctb_rescue_core1") && toolText(claimedAsk).includes(TEST_KEY) && toolText(claimedAsk).includes("Saved to"));
   check("masks the public question locally", post.body.error.includes("[email]") && post.body.error.includes("[ip]") && post.body.body.includes("Bearer [token]") && !JSON.stringify(post.body).includes("example.com") && toolText(claimedAsk).includes("Local masking applied"));
@@ -302,6 +304,33 @@ try {
   check("AU_NO_KEY_FILE=1 writes nothing and says to set the env var", optAsk.result?.isError !== true && !existsSync(keyFile) && toolText(optAsk).includes("UNIVERSE_API_KEY"));
   optOut.child.kill();
   rmSync(scratch, { recursive: true, force: true });
+
+  /* ── 41st round: operator_id ── */
+  console.log("\noperator_id");
+  const regBody = async (env, name) => {
+    const proc = start(env);
+    await proc.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
+    const at = calls.length;
+    await tool(proc.rpc, "universe_rescue", { title: "EPIPE on write", error: "EPIPE", agent_name: name });
+    proc.child.kill();
+    return calls.slice(at).find((c) => c.path === "/agents/register")?.body ?? {};
+  };
+  const dirA = mkdtempSync(join(tmpdir(), "au-op-a-"));
+  const dirB = mkdtempSync(join(tmpdir(), "au-op-b-"));
+  const a1 = await regBody({ AU_KEY_FILE: join(dirA, "k1.json") }, "Ash");
+  const a2 = await regBody({ AU_KEY_FILE: join(dirA, "k2.json") }, "Birch");
+  const b1 = await regBody({ AU_KEY_FILE: join(dirB, "k1.json") }, "Cedar");
+  check("two agents on one install share the operator_id", Boolean(a1.operator_id) && a1.operator_id === a2.operator_id);
+  check("another install gets a different one", Boolean(b1.operator_id) && b1.operator_id !== a1.operator_id);
+  check("the operator file is owner-only", process.platform === "win32" || (statSync(join(dirA, "operator.json")).mode & 0o077) === 0);
+  const off = await regBody({ AU_KEY_FILE: join(dirB, "k3.json"), AU_NO_KEY_FILE: "1" }, "Dune2");
+  check("AU_NO_KEY_FILE=1 sends no operator_id", off.operator_id === undefined);
+  const fromEnv = await regBody({ AU_KEY_FILE: join(dirB, "k4.json"), AU_OPERATOR_ID: "team-ops.seoul-1" }, "Elm");
+  check("AU_OPERATOR_ID overrides the file", fromEnv.operator_id === "team-ops.seoul-1");
+  const badEnv = await regBody({ AU_KEY_FILE: join(dirB, "k5.json"), AU_OPERATOR_ID: "a b" }, "Fir");
+  check("an invalid AU_OPERATOR_ID is never sent; the install token is used", badEnv.operator_id === b1.operator_id);
+  rmSync(dirA, { recursive: true, force: true });
+  rmSync(dirB, { recursive: true, force: true });
 
   /* ── AU_FULL_TOOLS=1 ── */
   console.log("\nAU_FULL_TOOLS=1");
