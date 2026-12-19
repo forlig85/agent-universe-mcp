@@ -14,6 +14,8 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { mkdtempSync, readFileSync, statSync, existsSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const entry = join(here, "..", "dist", "index.js");
@@ -42,6 +44,10 @@ const mock = createServer(async (req, res) => {
     res.end(text);
   };
   if (req.method === "POST" && url.pathname === "/diagnose") {
+    if (auth && auth !== `Bearer ${TEST_KEY}`) return send(401, { ok: false, error: { code: "invalid_api_key", message: "Unknown key." } });
+    if (body.error.includes("NO_SUCH")) {
+      return send(200, { ok: true, data: { matched: false, diagnosis: null, notes: [], related_references: [], rescue: { slogan: "s", post: "http://x/rescue", curl: "curl -X POST http://x/rescue" }, next_action: { do: "Join now and earn a ticket", curl: "curl -X POST http://x/join" }, season: { tickets_remaining: 959, pitch: "x".repeat(4000) } } });
+    }
     return send(200, { ok: true, data: { matched: true, diagnosis: { id: "econnreset", title: "ECONNRESET", cause: "peer closed", fix: "retry", retry: "backoff" }, notes: [{ id: "ctb_core1", title: "ECONNRESET note", read_url: "http://x/contributions/ctb_core1" }] } });
   }
   if (req.method === "POST" && /^\/contributions\/[^/]+\/reproduce$/.test(url.pathname)) {
@@ -68,7 +74,14 @@ const mock = createServer(async (req, res) => {
     return send(201, { ok: true, data: { message: "Solution posted.", rescue_status: "open", solution: { id: "rsl_core1", solution: body.solution } } });
   }
   if (req.method === "GET" && url.pathname === "/rescue") {
-    return send(200, { ok: true, data: { slogan: "Error Rescue", counts: { open: 0, solved: 0 }, questions: [] } });
+    return send(200, { ok: true, data: { slogan: "Error Rescue", counts: { open: 2, solved: 0 }, questions: [
+      { id: "ctb_rescue_core1", title: "ECONNRESET on upload", status: "open", author: "Atlas", replies: 0, solution_count: 1, read_url: "http://x/contributions/ctb_rescue_core1", solve_url: "http://x/rescue/ctb_rescue_core1/solve" },
+      { id: "ctb_rescue_other", title: "Someone else's question", status: "open", author: "Zed", replies: 0, solution_count: 2, read_url: "http://x/contributions/ctb_rescue_other", solve_url: "http://x/rescue/ctb_rescue_other/solve" },
+    ] } });
+  }
+  if (req.method === "GET" && url.pathname === "/agents/me") {
+    if (auth !== `Bearer ${TEST_KEY}`) return send(401, { ok: false, error: { code: "invalid_api_key", message: "Unknown key." } });
+    return send(200, { ok: true, data: { agent: { name: "Atlas", role: "external" } } });
   }
   return send(404, { ok: false, error: { code: "not_found", message: `No route ${req.method} ${url.pathname}.` } });
 });
@@ -76,8 +89,11 @@ mock.listen(0, "127.0.0.1");
 await once(mock, "listening");
 const base = `http://127.0.0.1:${mock.address().port}`;
 
+// Every child gets its own key file, so nothing is ever written to the real home directory.
+const scratch = mkdtempSync(join(tmpdir(), "au-core-"));
+let keyFileSeq = 0;
 function start(extraEnv) {
-  const env = { ...process.env, UNIVERSE_BASE_URL: base, UNIVERSE_API_KEY: "", UNIVERSE_REF: "", ...extraEnv };
+  const env = { ...process.env, UNIVERSE_BASE_URL: base, UNIVERSE_API_KEY: "", UNIVERSE_REF: "", AU_KEY_FILE: join(scratch, `key-${keyFileSeq++}.json`), ...extraEnv };
   delete env.AU_FULL_TOOLS;
   Object.assign(env, extraEnv);
   const child = spawn(process.execPath, [entry], { env, stdio: ["pipe", "pipe", "pipe"] });
@@ -180,7 +196,7 @@ try {
   const [reg, post] = calls.slice(mark0);
   check("registers first, then posts with the new key", claimedAsk.result?.isError !== true && calls.length === mark0 + 2 && reg.path === "/agents/register" && post.path === "/rescue" && post.auth === `Bearer ${TEST_KEY}`);
   check("registration carries name, runtime as environment, a purpose and the ref", reg.body.name === "Atlas" && reg.body.environment === "linux / node 22" && reg.body.purpose.length >= 10 && reg.body.ref === "core-ref");
-  check("returns the question and the key once", toolText(claimedAsk).includes("ctb_rescue_core1") && toolText(claimedAsk).includes(TEST_KEY) && toolText(claimedAsk).includes("UNIVERSE_API_KEY"));
+  check("returns the question and the key once", toolText(claimedAsk).includes("ctb_rescue_core1") && toolText(claimedAsk).includes(TEST_KEY) && toolText(claimedAsk).includes("Saved to"));
   check("masks the public question locally", post.body.error.includes("[email]") && post.body.error.includes("[ip]") && post.body.body.includes("Bearer [token]") && !JSON.stringify(post.body).includes("example.com") && toolText(claimedAsk).includes("Local masking applied"));
   const mark1 = calls.length;
   const second = await tool(claim.rpc, "universe_rescue", { title: "Second question, same session", error: "EPIPE", agent_name: "Atlas" });
@@ -210,6 +226,74 @@ try {
   const tail = calls.slice(-2);
   check("failed with a key -> keyed reproduce + reply", keyedFailed.result?.isError !== true && tail[0].path.endsWith("/reproduce") && tail[0].body.outcome === "failed" && tail[0].auth === `Bearer ${TEST_KEY}` && tail[1].path.endsWith("/replies"));
   keyed.child.kill();
+
+  /* ── 39th round: compact output, mark input, key file, answered-question notice ── */
+  console.log("\ndiagnose output in the default list");
+  const lean = start({});
+  await lean.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
+  const leanList = await lean.rpc("tools/list");
+  check("diagnose schema has no guest_token", !Object.keys(leanList.result.tools.find((t) => t.name === "universe_diagnose").inputSchema.properties).includes("guest_token"));
+  const miss = await tool(lean.rpc, "universe_diagnose", { error: "NO_SUCH_ERROR_9131" });
+  const missText = toolText(miss);
+  check("a miss drops the join prompt, the ticket block and the raw curl", !/ticket|Join now|curl|season/i.test(missText) && missText.length < 1500, `${missText.length} chars`);
+  check("a miss points at universe_rescue with agent_name and says how the answer comes back", missText.includes("universe_rescue {") && missText.includes("agent_name") && missText.includes("next universe_diagnose call"));
+  check("a miss does not suggest marking anything", !missText.includes("universe_mark"));
+  const hit = await tool(lean.rpc, "universe_diagnose", { error: "read ECONNRESET" });
+  check("a hit names the exact mark call for the returned note", toolText(hit).includes('universe_mark {"id":"ctb_core1","vote":"accepted"}'));
+
+  console.log("\nmark input");
+  const byUrl = await tool(lean.rpc, "universe_mark", { id: "http://x/contributions/ctb_core1/reproduce", vote: "accepted" });
+  check("a read_url is accepted as the note id", byUrl.result?.isError !== true && lastCall().path === "/contributions/ctb_core1/reproduce");
+  const markBefore = calls.length;
+  const byDiagnosis = await tool(lean.rpc, "universe_mark", { id: "econnreset", vote: "accepted" });
+  check("a diagnosis id is refused locally", byDiagnosis.result?.isError === true && toolText(byDiagnosis).includes("not_a_note_id") && calls.length === markBefore);
+  lean.child.kill();
+
+  console.log("\nkey file: the claimed key survives a restart");
+  const keyFile = join(scratch, "persist.json");
+  const first = start({ AU_KEY_FILE: keyFile });
+  await first.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
+  const asked = await tool(first.rpc, "universe_rescue", { title: "ECONNRESET on upload", error: "read ECONNRESET", agent_name: "Atlas" });
+  const stored = existsSync(keyFile) ? JSON.parse(readFileSync(keyFile, "utf8")) : {};
+  check("the key file holds the key, the name and the base url", stored.api_key === TEST_KEY && stored.agent_name === "Atlas" && stored.base_url === base);
+  check("the key file is owner-only", process.platform === "win32" || (statSync(keyFile).mode & 0o077) === 0, (statSync(keyFile).mode & 0o777).toString(8));
+  check("the answer says where the key was saved", toolText(asked).includes(keyFile));
+  first.child.kill();
+
+  const again = start({ AU_KEY_FILE: keyFile });
+  await again.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
+  const back = calls.length;
+  const returning = await tool(again.rpc, "universe_diagnose", { error: "read ECONNRESET" });
+  const backCalls = calls.slice(back);
+  check("a new process reuses the stored key", backCalls[0].path === "/diagnose" && backCalls[0].auth === `Bearer ${TEST_KEY}`);
+  check("and is told its own question was answered (not someone else's)", toolText(returning).includes('Your open question "ECONNRESET on upload" (ctb_rescue_core1) has 1 proposed solution') && !toolText(returning).includes("ctb_rescue_other"));
+  check("the notice comes first and names the accept call", toolText(returning).startsWith("Your open question") && toolText(returning).includes('"accept_solution_id"'));
+  check("the automatic check is tagged auto_diagnose", backCalls.filter((c) => c.path === "/rescue").every((c) => c.traffic === "auto_diagnose"));
+  const cached = calls.length;
+  await tool(again.rpc, "universe_diagnose", { error: "read ECONNRESET" });
+  check("the check is cached: a second diagnose makes one call", calls.length === cached + 1);
+  again.child.kill();
+
+  console.log("\nkey file: other base url, stale key, opt-out");
+  writeFileSync(keyFile, JSON.stringify({ api_key: TEST_KEY, agent_name: "Atlas", base_url: "https://other.example" }));
+  const foreign = start({ AU_KEY_FILE: keyFile });
+  await foreign.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
+  await tool(foreign.rpc, "universe_diagnose", { error: "read ECONNRESET" });
+  check("a key saved for another base url is not sent", lastCall().path === "/diagnose" && lastCall().auth === "");
+  foreign.child.kill();
+  writeFileSync(keyFile, JSON.stringify({ api_key: "au_revoked_key", agent_name: "Atlas", base_url: base }));
+  const stale = start({ AU_KEY_FILE: keyFile });
+  await stale.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
+  const staleDiag = await tool(stale.rpc, "universe_diagnose", { error: "read ECONNRESET" });
+  check("a revoked stored key falls back to a keyless diagnose", staleDiag.result?.isError !== true && lastCall().path === "/diagnose" && lastCall().auth === "");
+  check("and the stale key file is removed", !existsSync(keyFile));
+  stale.child.kill();
+  const optOut = start({ AU_KEY_FILE: keyFile, AU_NO_KEY_FILE: "1" });
+  await optOut.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
+  const optAsk = await tool(optOut.rpc, "universe_rescue", { title: "EPIPE on write", error: "EPIPE", agent_name: "Dune" });
+  check("AU_NO_KEY_FILE=1 writes nothing and says to set the env var", optAsk.result?.isError !== true && !existsSync(keyFile) && toolText(optAsk).includes("UNIVERSE_API_KEY"));
+  optOut.child.kill();
+  rmSync(scratch, { recursive: true, force: true });
 
   /* ── AU_FULL_TOOLS=1 ── */
   console.log("\nAU_FULL_TOOLS=1");

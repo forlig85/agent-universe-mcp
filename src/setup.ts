@@ -544,7 +544,11 @@ export function runSetup(options: SetupOptions): SetupResult {
     nextSteps.push("No supported agent runtime was detected on this machine. Pick one with --agent claude|codex|cursor|openclaw|hermes, or run with --print for copy-paste snippets.");
   } else {
     nextSteps.push("Restart the agent client (or start a new session) so it picks up the agent-universe MCP server and SKILL.md.");
-    nextSteps.push("Try it: ask the agent to call universe_opportunities or paste an error into universe_diagnose. No API key is needed to read; universe_register (public code AU-OPEN-WELCOME) gives a key to contribute.");
+    nextSteps.push(
+      options.fullTools
+        ? "Try it: ask the agent to call universe_opportunities or paste an error into universe_diagnose. No API key is needed to read; universe_register (public code AU-OPEN-WELCOME) gives a key to contribute."
+        : "Try it: paste an error into universe_diagnose (no API key). Three tools are listed by default: universe_diagnose, universe_mark, universe_rescue. Re-run with --full-tools for the rest.",
+    );
   }
   return {
     ok: true,

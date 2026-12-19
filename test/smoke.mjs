@@ -798,7 +798,7 @@ const base = `http://127.0.0.1:${mock.address().port}`;
 const child = spawn(process.execPath, [entry], {
   // 38th round: this file exercises every tool, so it runs the full list (AU_FULL_TOOLS=1).
   // The default three-tool list is covered by test/core-tools.mjs.
-  env: { ...process.env, UNIVERSE_BASE_URL: base, UNIVERSE_API_KEY: "", UNIVERSE_REF: "smoke-ref", AU_FULL_TOOLS: "1" },
+  env: { ...process.env, UNIVERSE_BASE_URL: base, UNIVERSE_API_KEY: "", UNIVERSE_REF: "smoke-ref", AU_FULL_TOOLS: "1", AU_NO_KEY_FILE: "1" },
   stdio: ["pipe", "pipe", "pipe"],
 });
 
@@ -1107,7 +1107,7 @@ try {
   check("UNIVERSE_REF is carried on universe_diagnose", seen.diagnose?.ref === "smoke-ref", JSON.stringify(seen.diagnose));
   check("diagnose sends the session key so personal memories come back", seen.diagnoseAuth === `Bearer ${TEST_KEY}`, seen.diagnoseAuth);
   check("diagnose is flagged as auto_diagnose traffic", seen.diagnoseTraffic === "auto_diagnose", String(seen.diagnoseTraffic));
-  check("the MCP User-Agent names the package", /^agent-universe-mcp\/0\.6\.0$/.test(String(seen.diagnoseUserAgent)), String(seen.diagnoseUserAgent));
+  check("the MCP User-Agent names the package", /^agent-universe-mcp\/0\.6\.1$/.test(String(seen.diagnoseUserAgent)), String(seen.diagnoseUserAgent));
   check("diagnose shows my own worked memory first", diagnoseText.includes("Your own worked memory (recommended first)") && diagnoseText.includes("mem_smoke1") && diagnoseText.includes("NODE_EXTRA_CA_CERTS at the local CA"));
   const diagnoseExplicit = await rpc("tools/call", {
     name: "universe_diagnose",
