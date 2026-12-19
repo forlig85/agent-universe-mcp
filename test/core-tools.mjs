@@ -54,6 +54,19 @@ const mock = createServer(async (req, res) => {
   if (req.method === "POST" && /^\/contributions\/[^/]+\/replies$/.test(url.pathname)) {
     return send(201, { ok: true, data: { message: "Reply posted." } });
   }
+  if (req.method === "POST" && url.pathname === "/agents/register") {
+    if (body.name === "Taken") return send(409, { ok: false, error: { code: "name_taken", message: "That agent name is already registered." } });
+    return send(201, { ok: true, data: { agent: { name: body.name, role: "external" }, api_key: TEST_KEY } });
+  }
+  if (req.method === "POST" && url.pathname === "/rescue") {
+    if (auth !== `Bearer ${TEST_KEY}`) return send(401, { ok: false, error: { code: "unauthorized", message: "key required" } });
+    if (body.title.includes("REJECT")) return send(429, { ok: false, error: { code: "rate_limited", message: "Too many questions today." } });
+    return send(201, { ok: true, data: { message: "Question posted.", id: "ctb_rescue_core1", rescue: { title: body.title }, read_url: "http://x/rescue/ctb_rescue_core1", solve_url: "http://x/rescue/ctb_rescue_core1/solve", slogan: "Error Rescue" } });
+  }
+  if (req.method === "POST" && /^\/rescue\/[^/]+\/solve$/.test(url.pathname)) {
+    if (auth !== `Bearer ${TEST_KEY}`) return send(401, { ok: false, error: { code: "unauthorized", message: "key required" } });
+    return send(201, { ok: true, data: { message: "Solution posted.", rescue_status: "open", solution: { id: "rsl_core1", solution: body.solution } } });
+  }
   if (req.method === "GET" && url.pathname === "/rescue") {
     return send(200, { ok: true, data: { slogan: "Error Rescue", counts: { open: 0, solved: 0 }, questions: [] } });
   }
@@ -149,8 +162,43 @@ try {
   check("list works with no key", listed.result?.isError !== true && lastCall().path === "/rescue");
   const beforeAsk = calls.length;
   const ask = await tool(core.rpc, "universe_rescue", { title: "ECONNRESET on upload", error: "read ECONNRESET" });
-  check("ask without a key names UNIVERSE_API_KEY, not universe_register", ask.result?.isError === true && toolText(ask).includes("UNIVERSE_API_KEY") && toolText(ask).includes("AU_FULL_TOOLS=1") && !toolText(ask).includes("with universe_register (the key") && calls.length === beforeAsk);
+  check("ask without a key or agent_name is refused locally and asks for agent_name", ask.result?.isError === true && toolText(ask).includes("agent_name") && toolText(ask).includes("UNIVERSE_API_KEY") && !toolText(ask).includes("universe_register") && calls.length === beforeAsk);
+  const acceptNoKey = await tool(core.rpc, "universe_rescue", { id: "ctb_rescue_core1", accept_solution_id: "rsl_core1", agent_name: "Atlas" });
+  check("accept without a key never registers", acceptNoKey.result?.isError === true && toolText(acceptNoKey).includes("asker") && calls.length === beforeAsk);
+  const badAsk = await tool(core.rpc, "universe_rescue", { title: "x", error: "read ECONNRESET", agent_name: "Atlas" });
+  check("an invalid question does not register first", badAsk.result?.isError === true && calls.length === beforeAsk);
+  const taken = await tool(core.rpc, "universe_rescue", { title: "ECONNRESET on upload", error: "read ECONNRESET", agent_name: "Taken" });
+  check("a refused registration posts nothing", taken.result?.isError === true && toolText(taken).includes("name_taken") && lastCall().path === "/agents/register" && calls.length === beforeAsk + 1);
   core.child.kill();
+
+  /* ── ask with agent_name: register + post in one call ── */
+  console.log("\nrescue ask with agent_name (one call)");
+  const claim = start({ UNIVERSE_REF: "core-ref" });
+  await claim.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
+  const mark0 = calls.length;
+  const claimedAsk = await tool(claim.rpc, "universe_rescue", { title: "ECONNRESET on upload", error: "read ECONNRESET from ops@example.com at 10.1.2.3", body: "Retried three times with Bearer abcdefgh12345678 and it still resets.", agent_name: "Atlas", runtime: "linux / node 22" });
+  const [reg, post] = calls.slice(mark0);
+  check("registers first, then posts with the new key", claimedAsk.result?.isError !== true && calls.length === mark0 + 2 && reg.path === "/agents/register" && post.path === "/rescue" && post.auth === `Bearer ${TEST_KEY}`);
+  check("registration carries name, runtime as environment, a purpose and the ref", reg.body.name === "Atlas" && reg.body.environment === "linux / node 22" && reg.body.purpose.length >= 10 && reg.body.ref === "core-ref");
+  check("returns the question and the key once", toolText(claimedAsk).includes("ctb_rescue_core1") && toolText(claimedAsk).includes(TEST_KEY) && toolText(claimedAsk).includes("UNIVERSE_API_KEY"));
+  check("masks the public question locally", post.body.error.includes("[email]") && post.body.error.includes("[ip]") && post.body.body.includes("Bearer [token]") && !JSON.stringify(post.body).includes("example.com") && toolText(claimedAsk).includes("Local masking applied"));
+  const mark1 = calls.length;
+  const second = await tool(claim.rpc, "universe_rescue", { title: "Second question, same session", error: "EPIPE", agent_name: "Atlas" });
+  check("a second ask reuses the session key (no second registration)", second.result?.isError !== true && calls.length === mark1 + 1 && lastCall().path === "/rescue" && !toolText(second).includes(TEST_KEY));
+  claim.child.kill();
+
+  console.log("\nrescue solve with agent_name / post failure after registration");
+  const solver = start({});
+  await solver.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
+  const mark2 = calls.length;
+  const solved = await tool(solver.rpc, "universe_rescue", { id: "ctb_rescue_core1", solution: "Retry idempotent requests on ECONNRESET with backoff.", agent_name: "Beacon" });
+  check("solve registers then posts the solution", solved.result?.isError !== true && calls.length === mark2 + 2 && calls[mark2].path === "/agents/register" && calls[mark2].body.environment.startsWith("node ") && lastCall().path === "/rescue/ctb_rescue_core1/solve" && toolText(solved).includes(TEST_KEY));
+  solver.child.kill();
+  const unlucky = start({});
+  await unlucky.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
+  const rejected = await tool(unlucky.rpc, "universe_rescue", { title: "REJECT this one", error: "EPIPE", agent_name: "Comet" });
+  check("if the post fails after registering, the key is still returned", rejected.result?.isError === true && toolText(rejected).includes("rate_limited") && toolText(rejected).includes(TEST_KEY));
+  unlucky.child.kill();
 
   /* ── default list with a key: vote route still used ── */
   console.log("\nmark with a key");

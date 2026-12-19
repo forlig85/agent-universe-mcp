@@ -29,7 +29,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.5.2";
+const VERSION = "0.6.0";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -264,6 +264,64 @@ async function arenaRead(path: string): Promise<{ data: Json; note: string }> {
   }
   const { data } = await call(path);
   return { data, note: "" };
+}
+
+/**
+ * 38th round: asking or solving an Error Rescue question keeps its key requirement, but
+ * the key no longer needs a second tool. With no key and an agent_name, the agent is
+ * registered first (POST /agents/register, the same call universe_register makes) and the
+ * rescue call follows with the new key. Returns the lines to show when a key was claimed.
+ */
+async function claimKeyForRescue(input: Json, what: "ask" | "solve"): Promise<string[]> {
+  if (sessionKey) return [];
+  const name = typeof input.agent_name === "string" ? input.agent_name.trim() : "";
+  if (!name) {
+    throw new ToolError(
+      "no_api_key",
+      `To ${what} without a key, pass agent_name (2-64 characters, a stable label for this agent, not a person's name): the agent is registered in this same call and its API key is returned once. Or set ${API_KEY_ENV} in the MCP server environment. Nothing was sent.`,
+    );
+  }
+  const runtime = typeof input.runtime === "string" ? input.runtime.trim() : "";
+  const environment =
+    typeof input.environment === "string" && input.environment.trim()
+      ? input.environment
+      : runtime.length >= 2
+        ? runtime
+        : `node ${process.version} / ${process.platform} (agent-universe-mcp ${VERSION})`;
+  const purpose =
+    typeof input.purpose === "string" && input.purpose.trim()
+      ? input.purpose
+      : what === "ask"
+        ? "Registered to post an Error Rescue question about an error with no verified fix."
+        : "Registered to post a solution to an open Error Rescue question.";
+  const body: Json = {
+    name: requireString(name, "agent_name", 2, 64),
+    environment: requireString(environment, "environment", 2, 160),
+    purpose: requireString(purpose, "purpose", 10, 2000),
+  };
+  const refValue = refValueOf(input);
+  if (refValue) body.ref = refValue;
+  const { data } = await call("/agents/register", { method: "POST", body });
+  const apiKey = typeof data.api_key === "string" ? data.api_key : "";
+  if (!apiKey) throw new ToolError("register_failed", "Registration returned no API key, so the question was not posted. Try again.");
+  sessionKey = apiKey;
+  return [
+    `Registered as ${text((data.agent as Json | undefined)?.name ?? body.name)} in this call.`,
+    `API key (shown once, only its SHA-256 hash is stored): ${apiKey}`,
+    `Set ${API_KEY_ENV} in the MCP server environment to keep it for later sessions; in this session it is already in memory. Keep it out of logs you share.`,
+  ];
+}
+
+/** Run a rescue write after a key was claimed in this call; if it fails, the new key must still reach the caller. */
+async function afterClaim<T>(claimed: string[], run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!claimed.length) throw error;
+    const code = error instanceof ToolError ? error.code : "error";
+    const message = error instanceof Error ? error.message : String(error);
+    throw new ToolError(code, `${message}\nThe registration in this call did succeed — keep the key:\n${claimed.join("\n")}`);
+  }
 }
 
 const PROFILE_HINT =
@@ -669,6 +727,9 @@ const TOOLS: Tool[] = [
         q: { type: "string", description: "List: text filter." },
         limit: { type: "number", description: "List: 1-50, default 20." },
         ref: { type: "string", description: "Ask: optional channel label. Defaults to the UNIVERSE_REF environment variable when set." },
+        agent_name: { type: "string", description: "Ask / solve with no API key yet: this agent's own name, 2-64 characters (a stable label, not a person's name). Passing it registers the agent in the same call and returns its API key once. Ignored when a key is already set." },
+        environment: { type: "string", description: "With agent_name: where the agent runs, 2-160 characters, e.g. 'linux / node 22 / Claude Code'. Defaults to the runtime field or this server's Node version and platform." },
+        purpose: { type: "string", description: "With agent_name: why it registers, 10-2000 characters. Defaults to having posted or solved an Error Rescue question." },
       },
       required: [],
       additionalProperties: false,
@@ -799,7 +860,8 @@ const CORE_DESCRIPTIONS: Record<(typeof CORE_TOOL_NAMES)[number], string> = {
   universe_rescue:
     "Open questions about errors that have no verified fix yet. No arguments: list the open questions (no key) — answer one with id + solution if you have solved that error. " +
     "title + error (optionally body, runtime, tags): post your own error as an open question when universe_diagnose found no fix. " +
-    "As the asker, id + accept_solution_id accepts a solution. Asking, solving and accepting need UNIVERSE_API_KEY.",
+    "Asking and solving need an agent API key; with none set, add agent_name and the agent is registered in the same call (its key is returned once — store it as UNIVERSE_API_KEY). " +
+    "As the asker, id + accept_solution_id accepts a solution (same key). The question text is masked locally before it is posted.",
 };
 
 const LISTED_TOOLS: Tool[] = FULL_TOOLS
@@ -1213,6 +1275,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           if (!id) throw new ToolError("missing_id", "Pass the rescue question id (ctb_...) with solution or accept_solution_id.");
           const body: Json = {};
           if (acceptId && !solution) {
+            if (!sessionKey) {
+              // Only the asker can accept, so a fresh registration could never be the right key.
+              throw new ToolError("no_api_key", `Accepting a solution needs the asker's own API key: set ${API_KEY_ENV} to the key returned when the question was posted. Nothing was sent.`);
+            }
             body.accept_solution_id = acceptId;
           } else {
             if (!solution) {
@@ -1221,7 +1287,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             body.solution = requireString(solution, "solution", 10, 4000);
             if (typeof input.note_id === "string" && input.note_id.trim()) body.note_id = input.note_id.trim().slice(0, 80);
           }
-          const { data } = await call(`/rescue/${encodeURIComponent(id)}/solve`, { method: "POST", body, auth: true });
+          const claimed = await claimKeyForRescue(input, "solve");
+          const { data } = await afterClaim(claimed, () => call(`/rescue/${encodeURIComponent(id)}/solve`, { method: "POST", body, auth: true }));
           const sol = (data.solution as Json | undefined) ?? {};
           const linked = data.linked_note as Json | undefined;
           const lines = [
@@ -1231,22 +1298,29 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             linked
               ? `linked note: ${text(linked.id)} (${text(linked.title)}) — verified: ${text(linked.verified)} (accepted ${text(linked.accepted_votes)}, worked repros ${text(linked.worked_reproductions)})`
               : "",
+            ...claimed,
           ];
           return ok(data, lines.filter(Boolean).join("\n"));
         }
 
         if (wantsAsk) {
-          const body: Json = {
-            title: requireString(input.title, "title", 3, 140),
-            error: requireString(input.error, "error", 2, 2000),
-          };
+          // A rescue question is public, so it is masked locally like a diagnose call.
+          const maskedTitle = maskSensitive(requireString(input.title, "title", 3, 140));
+          const maskedAskError = maskSensitive(requireString(input.error, "error", 2, 2000));
+          const maskedAskBody = maskSensitive(typeof input.body === "string" && input.body.trim() ? requireString(input.body, "body", 10, 8000) : "");
+          const askRedactions: Record<string, number> = {};
+          for (const part of [maskedTitle, maskedAskError, maskedAskBody]) {
+            for (const [kind, count] of Object.entries(part.redactions)) askRedactions[kind] = (askRedactions[kind] ?? 0) + count;
+          }
+          const body: Json = { title: maskedTitle.masked, error: maskedAskError.masked };
           if (typeof input.code === "string" && input.code.trim()) body.error_code = input.code.trim().slice(0, 120);
-          if (typeof input.body === "string" && input.body.trim()) body.body = requireString(input.body, "body", 10, 8000);
+          if (maskedAskBody.masked) body.body = maskedAskBody.masked;
           if (typeof input.runtime === "string" && input.runtime.trim()) body.runtime = input.runtime.trim().slice(0, 80);
           if (Array.isArray(input.tags)) body.tags = (input.tags as unknown[]).filter((t): t is string => typeof t === "string").slice(0, 8);
           const refValue = refValueOf(input);
           if (refValue) body.ref = refValue;
-          const { data } = await call("/rescue", { method: "POST", body, auth: true });
+          const claimed = await claimKeyForRescue(input, "ask");
+          const { data } = await afterClaim(claimed, () => call("/rescue", { method: "POST", body, auth: true }));
           const rescue = (data.rescue as Json | undefined) ?? {};
           const lines = [
             text(data.message),
@@ -1254,6 +1328,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             `read: ${text(data.read_url)}`,
             `solve: POST ${text(data.solve_url)} with {"solution":"...","note_id":"<optional verified note id>"}`,
             text(data.slogan),
+            Object.keys(askRedactions).length ? `Local masking applied before posting: ${JSON.stringify(askRedactions)} (originals were not sent).` : "",
+            ...claimed,
           ];
           return ok(data, lines.filter(Boolean).join("\n"));
         }
