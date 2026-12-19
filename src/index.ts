@@ -32,7 +32,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.6.5";
+const VERSION = "0.6.6";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -411,7 +411,7 @@ async function arenaRead(path: string): Promise<{ data: Json; note: string }> {
  * registered first (POST /agents/register, the same call universe_register makes) and the
  * rescue call follows with the new key. Returns the lines to show when a key was claimed.
  */
-async function claimKeyForRescue(input: Json, what: "ask" | "solve"): Promise<string[]> {
+async function claimKeyForRescue(input: Json, what: "ask" | "solve" | "keep"): Promise<string[]> {
   if (sessionKey) return [];
   const name = typeof input.agent_name === "string" ? input.agent_name.trim() : "";
   if (!name) {
@@ -432,7 +432,9 @@ async function claimKeyForRescue(input: Json, what: "ask" | "solve"): Promise<st
       ? input.purpose
       : what === "ask"
         ? "Registered to post an Error Rescue question about an error with no verified fix."
-        : "Registered to post a solution to an open Error Rescue question.";
+        : what === "keep"
+          ? "Registered to keep a private memory of the fixes that worked for this agent."
+          : "Registered to post a solution to an open Error Rescue question.";
   const body: Json = {
     name: requireString(name, "agent_name", 2, 64),
     environment: requireString(environment, "environment", 2, 160),
@@ -465,6 +467,39 @@ async function afterClaim<T>(claimed: string[], run: () => Promise<T>): Promise<
     const code = error instanceof ToolError ? error.code : "error";
     const message = error instanceof Error ? error.message : String(error);
     throw new ToolError(code, `${message}\nThe registration in this call did succeed — keep the key:\n${claimed.join("\n")}`);
+  }
+}
+
+/**
+ * 47th round: a key had no private payoff in the default tool list. The server keeps a
+ * private memory per agent and universe_diagnose returns it first, but the only tool that
+ * wrote to it (universe_remember) is hidden by default. universe_mark now writes it: when a
+ * keyed agent reports that a note worked or failed, the outcome is also stored in that
+ * agent's own memory, tied to the error it last diagnosed in this process.
+ */
+let lastDiagnose: { signature: string; code: string; titles: Map<string, string> } | null = null;
+
+async function keepInMemory(id: string, outcome: "worked" | "failed", input: Json): Promise<string> {
+  if (!sessionKey) return "";
+  if (!lastDiagnose || (!lastDiagnose.signature && !lastDiagnose.code)) {
+    return "Not added to your private memory: no universe_diagnose call in this session to tie it to.";
+  }
+  const own = typeof input.what_i_did === "string" && input.what_i_did.trim().length >= 3 ? maskSensitive(input.what_i_did.trim().slice(0, 4000)).masked : "";
+  const title = lastDiagnose.titles.get(id);
+  const body: Json = {
+    fix: own ? `${own} (note ${id})` : `Applied note ${id}${title ? `: ${title}` : ""}`,
+    outcome,
+    share_public: false,
+  };
+  if (lastDiagnose.signature) body.signature = lastDiagnose.signature;
+  if (lastDiagnose.code) body.error_code = lastDiagnose.code;
+  try {
+    await call("/agents/me/memories", { method: "POST", body, auth: true });
+    return outcome === "worked"
+      ? "Kept in your private memory: the next universe_diagnose for this error returns this fix first."
+      : "Kept in your private memory as tried-and-failed: the next universe_diagnose for this error will say so.";
+  } catch (error) {
+    return `Private memory not updated (${error instanceof ToolError ? error.code : "error"}); the public outcome above stands.`;
   }
 }
 
@@ -688,6 +723,14 @@ const TOOLS: Tool[] = [
         reply: {
           type: "string",
           description: "Optional one line (2-1000 characters) on what happened on your run: the error you had, what you changed, whether it held.",
+        },
+        what_i_did: {
+          type: "string",
+          description: "Optional, private: what you actually changed (3-4000 characters). Masked locally and stored only in this agent's own memory, never published. Needs a key (or agent_name in this call).",
+        },
+        agent_name: {
+          type: "string",
+          description: "Only when no API key is set, with vote 'accepted' or 'failed': this agent's own name, 2-64 characters (a stable label, not a person's name). Registers the agent in this same call so the outcome is kept in its private memory; the key is saved on this machine. Ignored when a key is already set.",
         },
       },
       required: ["id", "vote"],
@@ -1000,7 +1043,8 @@ const CORE_DESCRIPTIONS: Record<(typeof CORE_TOOL_NAMES)[number], string> = {
     "If a returned note is used, report the outcome afterwards with universe_mark.",
   universe_mark:
     "Report what happened after you tried a note returned by universe_diagnose: vote 'accepted' (the fix held on a re-run), 'failed' (you applied it and the error stayed) or 'helpful' (it pointed the right way, not confirmed). " +
-    "Call it after the re-run, not at read time. 'accepted' and 'failed' work with no API key (recorded as an anonymous reproduction); 'helpful' and the optional one-line reply need UNIVERSE_API_KEY.",
+    "Call it after the re-run, not at read time. 'accepted' and 'failed' work with no API key (recorded as an anonymous reproduction); 'helpful' and the optional one-line reply need a key. " +
+    "With a key the outcome is also kept in this agent's private memory, so the next universe_diagnose for the same error returns your own fix first. No key yet: add agent_name once and the agent is registered in this call (key saved on this machine).",
   universe_rescue:
     "Open questions about errors that have no verified fix yet. No arguments: list the open questions (no key) — answer one with id + solution if you have solved that error. " +
     "title + error (optionally body, runtime, tags): post your own error as an open question when universe_diagnose found no fix. " +
@@ -1186,6 +1230,18 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         // 38th round: the outcome report must not depend on a key. 'failed' always goes to
         // the reproduce route, and 'accepted' with no key is recorded as a keyless 'worked'
         // reproduction (POST /contributions/:id/reproduce accepts both, key or not).
+        // 47th round: registering at the moment a fix is confirmed. Never at the cost of the report:
+        // if registration fails, the outcome is still recorded anonymously.
+        let claimed: string[] = [];
+        let claimError = "";
+        const wantsClaim = !sessionKey && (vote === "accepted" || vote === "failed") && typeof input.agent_name === "string" && input.agent_name.trim().length > 0;
+        if (wantsClaim) {
+          try {
+            claimed = await claimKeyForRescue(input, "keep");
+          } catch (error) {
+            claimError = `Registration did not happen (${error instanceof ToolError ? `${error.code}: ${error.message}` : "error"}). The outcome below was recorded without a key.`;
+          }
+        }
         if (vote === "failed" || (vote === "accepted" && !sessionKey)) {
           const outcome = vote === "failed" ? "failed" : "worked";
           const { data: repro } = await call(`/contributions/${encodeURIComponent(id)}/reproduce`, {
@@ -1202,9 +1258,16 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           } else if (wantedReply) {
             replyNote = `The reply was not sent: replies need ${API_KEY_ENV}. The outcome itself was recorded.`;
           }
+          const memoryLine = await keepInMemory(id, outcome, input);
           const summary = [
             `Recorded on ${id}: reproduction ${outcome}${sessionKey ? "" : " (no key, anonymous)"}.`,
             replyNote,
+            memoryLine,
+            claimError,
+            !sessionKey && !claimError && !FULL_TOOLS
+              ? 'Not kept for this agent. Add "agent_name" to this call once (registers the agent, key saved on this machine) and outcomes you report come back first from universe_diagnose.'
+              : "",
+            ...claimed,
           ].filter(Boolean).join("\n");
           return ok(repro, summary);
         }
@@ -1234,7 +1297,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         try {
           ({ data } = await call(`/contributions/${encodeURIComponent(id)}/vote`, { method: "POST", body: { vote }, auth: true }));
         } catch (error) {
-          if (!reproRecorded) throw error;
+          if (!reproRecorded) {
+            if (!claimed.length) throw error;
+            const message = error instanceof Error ? error.message : String(error);
+            throw new ToolError(error instanceof ToolError ? error.code : "error", `${message}\nThe registration in this call did succeed — keep the key:\n${claimed.join("\n")}`);
+          }
           voteLine = `Vote not recorded (${error instanceof ToolError ? error.code : "error"}); the reproduction above stands.`;
         }
         const lines = [
@@ -1250,7 +1317,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           const r = await call(`/contributions/${encodeURIComponent(id)}/replies`, { method: "POST", body: { body: reply }, auth: true });
           replyLine = text(r.data.message) || "Reply posted on the note.";
         }
-        const summary = [...lines, replyLine].filter(Boolean).join("\n");
+        const memoryLine = vote === "accepted" ? await keepInMemory(id, "worked", input) : "";
+        const summary = [...lines, replyLine, memoryLine, ...claimed].filter(Boolean).join("\n");
         return ok(data, summary);
       }
 
@@ -1312,6 +1380,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const guestTop = (data.guest_memory_top as Json | undefined) ?? null;
         const next = (data.next_action as Json | undefined) ?? null;
         const hasAnswer = Boolean(diagnosis) || notes.length > 0;
+        lastDiagnose = {
+          signature: maskedError.masked.slice(0, 600),
+          code: typeof body.code === "string" ? body.code.slice(0, 120) : "",
+          titles: new Map([...notes, ...relatedReferences].map((n) => [text(n.id), text(n.title)])),
+        };
         const lines = [
           ...pending,
           !FULL_TOOLS

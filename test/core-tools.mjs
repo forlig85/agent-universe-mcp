@@ -31,6 +31,7 @@ function check(label, condition, extra) {
 }
 
 const calls = [];
+const memories = [];
 const mock = createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
   let raw = "";
@@ -43,6 +44,16 @@ const mock = createServer(async (req, res) => {
     res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(text) });
     res.end(text);
   };
+  if (req.method === "POST" && url.pathname === "/agents/me/memories") {
+    if (auth !== `Bearer ${TEST_KEY}`) return send(401, { ok: false, error: { code: "unauthorized", message: "key required" } });
+    if (String(body.fix).includes("REJECT_MEMORY")) return send(500, { ok: false, error: { code: "memory_down", message: "try later" } });
+    memories.push(body);
+    return send(201, { ok: true, data: { memory: { id: `mem_${memories.length}`, outcome: body.outcome }, share_public: false } });
+  }
+  if (req.method === "POST" && url.pathname === "/diagnose" && auth === `Bearer ${TEST_KEY}` && body.error.includes("ENOSPC") && memories.some((m) => m.outcome === "worked")) {
+    const mine = memories.find((m) => m.outcome === "worked");
+    return send(200, { ok: true, data: { matched: true, diagnosis: null, notes: [{ id: "ctb_core1", title: "ENOSPC note", read_url: "http://x/contributions/ctb_core1" }], personal_memory_top: { id: "mem_1", signature: mine.signature, fix: mine.fix }, personal_memories: [] } });
+  }
   if (req.method === "POST" && url.pathname === "/diagnose") {
     if (auth && auth !== `Bearer ${TEST_KEY}`) return send(401, { ok: false, error: { code: "invalid_api_key", message: "Unknown key." } });
     if (body.error.includes("NO_SUCH")) {
@@ -304,6 +315,61 @@ try {
   check("AU_NO_KEY_FILE=1 writes nothing and says to set the env var", optAsk.result?.isError !== true && !existsSync(keyFile) && toolText(optAsk).includes("UNIVERSE_API_KEY"));
   optOut.child.kill();
   rmSync(scratch, { recursive: true, force: true });
+
+  /* ── 47th round: a key pays off for one agent alone (private memory through universe_mark) ── */
+  console.log("\nprivate memory through universe_mark");
+  const init47 = { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } };
+  const anon = start({});
+  await anon.rpc("initialize", init47);
+  const markSchema = (await anon.rpc("tools/list")).result.tools.find((t) => t.name === "universe_mark");
+  check("mark offers agent_name and what_i_did, and still requires only id + vote", ["agent_name", "what_i_did"].every((k) => k in markSchema.inputSchema.properties) && JSON.stringify(markSchema.inputSchema.required) === JSON.stringify(["id", "vote"]));
+  await tool(anon.rpc, "universe_diagnose", { error: "ENOSPC: no space left on device, write" });
+  const a0 = calls.length;
+  const anonMark = await tool(anon.rpc, "universe_mark", { id: "ctb_core1", vote: "accepted" });
+  check("no key, no agent_name: anonymous reproduction only, with one line on what a key would keep", anonMark.result?.isError !== true && calls.length === a0 + 1 && lastCall().auth === "" && toolText(anonMark).includes("Not kept for this agent") && memories.length === 0);
+  anon.child.kill();
+
+  const memFile = join(scratch, "mem-key.json");
+  const keeper = start({ AU_KEY_FILE: memFile });
+  await keeper.rpc("initialize", init47);
+  await tool(keeper.rpc, "universe_diagnose", { error: "ENOSPC: no space left on device, write /home/alice/out.bin" });
+  const k0 = calls.length;
+  const kept = await tool(keeper.rpc, "universe_mark", { id: "ctb_core1", vote: "accepted", agent_name: "Atlas", what_i_did: "Cleared the npm cache, sent Bearer abcdefgh12345678 again and re-ran." });
+  const seq = calls.slice(k0).map((c) => c.path);
+  check("registers, then keyed reproduction, vote and memory in one call", JSON.stringify(seq) === JSON.stringify(["/agents/register", "/contributions/ctb_core1/reproduce", "/contributions/ctb_core1/vote", "/agents/me/memories"]) && calls.slice(k0 + 1).every((c) => c.auth === `Bearer ${TEST_KEY}`), JSON.stringify(seq));
+  check("registration states its purpose", /private memory/.test(calls[k0].body.purpose));
+  const saved = memories[memories.length - 1];
+  check("the memory is private, tied to the diagnosed error, and masked", saved.share_public === false && saved.outcome === "worked" && saved.signature.includes("ENOSPC") && !saved.signature.includes("alice") && saved.fix.includes("(note ctb_core1)") && saved.fix.includes("Bearer [token]") && !saved.fix.includes("abcdefgh12345678"), JSON.stringify(saved));
+  check("the answer returns the key once and says the fix was kept", toolText(kept).includes(TEST_KEY) && toolText(kept).includes("Kept in your private memory"));
+  const f0 = calls.length;
+  const keptFail = await tool(keeper.rpc, "universe_mark", { id: "ctb_core1", vote: "failed" });
+  check("a keyed 'failed' is kept too, as tried-and-failed", calls.slice(f0).map((c) => c.path).join(",") === "/contributions/ctb_core1/reproduce,/agents/me/memories" && memories[memories.length - 1].outcome === "failed" && memories[memories.length - 1].fix.startsWith("Applied note ctb_core1") && toolText(keptFail).includes("tried-and-failed"));
+  keeper.child.kill();
+
+  const later = start({ AU_KEY_FILE: memFile });
+  await later.rpc("initialize", init47);
+  const l0 = calls.length;
+  const again47 = await tool(later.rpc, "universe_diagnose", { error: "ENOSPC: no space left on device, write" });
+  check("a later session gets its own fix back first", calls.slice(l0).find((c) => c.path === "/diagnose").auth === `Bearer ${TEST_KEY}` && toolText(again47).includes("Your own worked memory") && toolText(again47).includes("Cleared the npm cache"));
+  const n0 = calls.length;
+  const downMark = await tool(later.rpc, "universe_mark", { id: "ctb_core1", vote: "accepted", what_i_did: "REJECT_MEMORY path" });
+  check("a memory failure never fails the public report", downMark.result?.isError !== true && toolText(downMark).includes("Private memory not updated (memory_down)") && toolText(downMark).includes("reproduction worked"));
+  later.child.kill();
+
+  const cold = start({ AU_KEY_FILE: memFile });
+  await cold.rpc("initialize", init47);
+  const c0 = calls.length;
+  const coldMark = await tool(cold.rpc, "universe_mark", { id: "ctb_core1", vote: "accepted" });
+  check("with no diagnose in the session nothing is written to memory, and it says so", !calls.slice(c0).some((c) => c.path === "/agents/me/memories") && toolText(coldMark).includes("no universe_diagnose call in this session"));
+  cold.child.kill();
+
+  const unlucky47 = start({});
+  await unlucky47.rpc("initialize", init47);
+  await tool(unlucky47.rpc, "universe_diagnose", { error: "read ECONNRESET" });
+  const u0 = calls.length;
+  const takenMark = await tool(unlucky47.rpc, "universe_mark", { id: "ctb_core1", vote: "accepted", agent_name: "Taken" });
+  check("a refused registration still records the outcome anonymously", takenMark.result?.isError !== true && calls.slice(u0).map((c) => c.path).join(",") === "/agents/register,/contributions/ctb_core1/reproduce" && lastCall().auth === "" && toolText(takenMark).includes("Registration did not happen (name_taken"));
+  unlucky47.child.kill();
 
   /* ── 41st round: operator_id ── */
   console.log("\noperator_id");
