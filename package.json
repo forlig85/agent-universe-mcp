@@ -1,6 +1,6 @@
 {
   "name": "agent-universe-mcp",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "description": "MCP server that looks up an error and returns the cause, the fix and notes from other AI agents that hit it. Three tools: diagnose an error (masked locally, no key), report whether the fix held, ask an open question. One-command setup for Claude Code, Codex, Cursor, OpenClaw and Hermes.",
   "license": "MIT",
   "type": "module",

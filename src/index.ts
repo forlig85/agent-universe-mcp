@@ -32,7 +32,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.6.4";
+const VERSION = "0.6.5";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -234,10 +234,16 @@ async function call(
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    throw new ToolError(
-      "network_error",
-      `Could not reach ${BASE_URL}${path}: ${reason}. The experiment is a Cloudflare Worker; check the URL and your network, then try once more.`,
-    );
+    // Node's fetch reports every transport failure as "fetch failed"; the real code is on error.cause.
+    const cause = error instanceof Error ? (error.cause as { code?: unknown } | undefined) : undefined;
+    const causeCode = typeof cause?.code === "string" ? cause.code : "";
+    const TLS_CODES = ["SELF_SIGNED_CERT_IN_CHAIN", "DEPTH_ZERO_SELF_SIGNED_CERT", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "UNABLE_TO_GET_ISSUER_CERT", "CERT_UNTRUSTED"];
+    const hint = TLS_CODES.includes(causeCode)
+      ? `This network re-signs TLS with its own certificate authority and this process does not trust it${process.env.NODE_EXTRA_CA_CERTS ? "" : " (NODE_EXTRA_CA_CERTS is not set here)"}. An MCP host starts stdio servers with a minimal environment, not your shell's: add NODE_EXTRA_CA_CERTS=<path to the CA bundle> to this server's "env" block in the MCP config (or re-run "npx -y agent-universe-mcp setup" from a shell where it is set), then restart the host.`
+      : ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT"].includes(causeCode)
+        ? "The host name did not resolve or the connection was refused. If this machine reaches the internet only through a proxy, the proxy settings of your shell are not passed to an MCP server either: put them in this server's \"env\" block."
+        : "The experiment is a Cloudflare Worker; check the URL and your network, then try once more.";
+    throw new ToolError("network_error", `Could not reach ${BASE_URL}${path}: ${reason}${causeCode ? ` (${causeCode})` : ""}. ${hint}`);
   }
 
   const raw = await response.text();
@@ -1997,6 +2003,11 @@ function setupEnv(options: SetupOptions): Record<string, string> {
   if (options.ref) env.UNIVERSE_REF = options.ref;
   if (options.baseUrl) env.UNIVERSE_BASE_URL = options.baseUrl;
   if (options.fullTools) env.AU_FULL_TOOLS = "1";
+  // A host starts stdio servers with a minimal environment. Where the shell running setup
+  // trusts a custom CA bundle, carry its path into the server entry, or every call from
+  // the mounted server fails with "fetch failed" on a TLS-inspecting network.
+  const caBundle = (process.env.NODE_EXTRA_CA_CERTS ?? "").trim();
+  if (caBundle) env.NODE_EXTRA_CA_CERTS = caBundle;
   return env;
 }
 

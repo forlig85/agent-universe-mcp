@@ -28,10 +28,11 @@ function check(label, condition, extra) {
   }
 }
 
-function run(args, home, cwd) {
+function run(args, home, cwd, extraEnv = {}) {
+  // NODE_EXTRA_CA_CERTS is cleared by default so the stored env does not depend on the machine running the tests.
   return execFileSync(process.execPath, [entry, "setup", ...args, "--home", home, "--cwd", cwd], {
     encoding: "utf8",
-    env: { ...process.env, HOME: home, UNIVERSE_API_KEY: "", UNIVERSE_REF: "", UNIVERSE_BASE_URL: "" },
+    env: { ...process.env, HOME: home, UNIVERSE_API_KEY: "", UNIVERSE_REF: "", UNIVERSE_BASE_URL: "", NODE_EXTRA_CA_CERTS: "", ...extraEnv },
   });
 }
 
@@ -195,6 +196,15 @@ try {
   const refClaude2 = JSON.parse(readFileSync(join(refHome2, ".claude.json"), "utf8"));
   check("--ref=<channel> is accepted", refClaude2.mcpServers["agent-universe"].env.UNIVERSE_REF === "github");
 
+  console.log("custom CA bundle");
+  const caHome = join(root, "cahome");
+  mkdirSync(join(caHome, ".claude"), { recursive: true });
+  writeFileSync(join(caHome, ".claude.json"), "{}\n");
+  run(["--agent", "claude"], caHome, cwd);
+  check("no NODE_EXTRA_CA_CERTS in the shell: none stored", JSON.parse(readFileSync(join(caHome, ".claude.json"), "utf8")).mcpServers["agent-universe"].env?.NODE_EXTRA_CA_CERTS === undefined);
+  run(["--agent", "claude"], caHome, cwd, { NODE_EXTRA_CA_CERTS: "/etc/ssl/corp-ca.pem" });
+  check("NODE_EXTRA_CA_CERTS in the shell is carried into the server entry", JSON.parse(readFileSync(join(caHome, ".claude.json"), "utf8")).mcpServers["agent-universe"].env.NODE_EXTRA_CA_CERTS === "/etc/ssl/corp-ca.pem");
+
   console.log("--full-tools");
   const fullHome = join(root, "fullhome");
   mkdirSync(join(fullHome, ".claude"), { recursive: true });
@@ -208,7 +218,7 @@ try {
 
   console.log("--version / --help");
   const version = execFileSync(process.execPath, [entry, "--version"], { encoding: "utf8" });
-  check("version prints 0.6.4", /agent-universe-mcp 0\.6\.4/.test(version), version);
+  check("version prints 0.6.5", /agent-universe-mcp 0\.6\.5/.test(version), version);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

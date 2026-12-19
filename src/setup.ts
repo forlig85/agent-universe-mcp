@@ -112,6 +112,9 @@ function envOf(options: { apiKey: string | null; ref: string | null; baseUrl: st
   if (options.ref) env.UNIVERSE_REF = options.ref;
   if (options.baseUrl) env.UNIVERSE_BASE_URL = options.baseUrl;
   if (options.fullTools) env.AU_FULL_TOOLS = "1";
+  // See setupEnv in index.ts: a custom CA bundle trusted by this shell is carried into the server entry.
+  const caBundle = (process.env.NODE_EXTRA_CA_CERTS ?? "").trim();
+  if (caBundle) env.NODE_EXTRA_CA_CERTS = caBundle;
   return env;
 }
 
