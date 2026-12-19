@@ -31,7 +31,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.6.1";
+const VERSION = "0.6.2";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -1167,9 +1167,32 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             `vote 'helpful' needs ${API_KEY_ENV}; 'accepted' and 'failed' work without a key. Nothing was sent.`,
           );
         }
-        const { data } = await call(`/contributions/${encodeURIComponent(id)}/vote`, { method: "POST", body: { vote }, auth: true });
+        // 40th round: a note counts as a verified solution (and a cross-agent resolution) through
+        // a worked reproduction, not through a vote. A keyed 'accepted' used to send the vote only,
+        // so the most trustworthy report left repro_count untouched. It now records the keyed
+        // reproduction first and the vote second; either one succeeding is a recorded outcome.
+        let reproLine = "";
+        let reproRecorded = false;
+        if (vote === "accepted") {
+          try {
+            await call(`/contributions/${encodeURIComponent(id)}/reproduce`, { method: "POST", body: { outcome: "worked" }, auth: true });
+            reproRecorded = true;
+            reproLine = `Recorded on ${id}: reproduction worked.`;
+          } catch (error) {
+            reproLine = `Reproduction not recorded (${error instanceof ToolError ? error.code : "error"}).`;
+          }
+        }
+        let data: Json = {};
+        let voteLine = "";
+        try {
+          ({ data } = await call(`/contributions/${encodeURIComponent(id)}/vote`, { method: "POST", body: { vote }, auth: true }));
+        } catch (error) {
+          if (!reproRecorded) throw error;
+          voteLine = `Vote not recorded (${error instanceof ToolError ? error.code : "error"}); the reproduction above stands.`;
+        }
         const lines = [
-          text(data.message) || `Marked ${id} as ${vote}.`,
+          reproLine,
+          voteLine || text(data.message) || `Marked ${id} as ${vote}.`,
           typeof data.helpful === "number" || typeof data.accepted === "number"
             ? `now: helpful ${text(data.helpful ?? 0)}, accepted ${text(data.accepted ?? 0)}`
             : "",

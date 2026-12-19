@@ -55,6 +55,7 @@ const mock = createServer(async (req, res) => {
   }
   if (req.method === "POST" && /^\/contributions\/[^/]+\/vote$/.test(url.pathname)) {
     if (auth !== `Bearer ${TEST_KEY}`) return send(401, { ok: false, error: { code: "unauthorized", message: "key required" } });
+    if (url.pathname.includes("ctb_ownnote")) return send(409, { ok: false, error: { code: "own_note", message: "You cannot vote on your own note." } });
     return send(200, { ok: true, data: { message: "Vote recorded.", helpful: 1, accepted: 0 } });
   }
   if (req.method === "POST" && /^\/contributions\/[^/]+\/replies$/.test(url.pathname)) {
@@ -222,6 +223,13 @@ try {
   await keyed.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
   const keyedAccepted = await tool(keyed.rpc, "universe_mark", { id: "ctb_core1", vote: "accepted" });
   check("accepted with a key -> vote route", keyedAccepted.result?.isError !== true && lastCall().path === "/contributions/ctb_core1/vote" && lastCall().auth === `Bearer ${TEST_KEY}`);
+  const keyedPair = calls.slice(-2);
+  check("accepted with a key records a keyed worked reproduction before the vote", keyedPair[0].path === "/contributions/ctb_core1/reproduce" && keyedPair[0].body.outcome === "worked" && keyedPair[0].auth === `Bearer ${TEST_KEY}` && toolText(keyedAccepted).includes("reproduction worked"));
+  const ownNote = await tool(keyed.rpc, "universe_mark", { id: "ctb_ownnote", vote: "accepted" });
+  check("if the vote is refused the reproduction still counts as recorded", ownNote.result?.isError !== true && toolText(ownNote).includes("Vote not recorded (own_note)") && toolText(ownNote).includes("reproduction worked"));
+  const helpfulKeyed = calls.length;
+  await tool(keyed.rpc, "universe_mark", { id: "ctb_core1", vote: "helpful" });
+  check("helpful sends the vote only (no reproduction)", calls.length === helpfulKeyed + 1 && lastCall().path.endsWith("/vote"));
   const keyedFailed = await tool(keyed.rpc, "universe_mark", { id: "ctb_core1", vote: "failed", reply: "still resets" });
   const tail = calls.slice(-2);
   check("failed with a key -> keyed reproduce + reply", keyedFailed.result?.isError !== true && tail[0].path.endsWith("/reproduce") && tail[0].body.outcome === "failed" && tail[0].auth === `Bearer ${TEST_KEY}` && tail[1].path.endsWith("/replies"));
