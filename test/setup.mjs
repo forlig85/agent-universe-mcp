@@ -195,6 +195,17 @@ try {
   const refClaude2 = JSON.parse(readFileSync(join(refHome2, ".claude.json"), "utf8"));
   check("--ref=<channel> is accepted", refClaude2.mcpServers["agent-universe"].env.UNIVERSE_REF === "github");
 
+  console.log("--full-tools");
+  const fullHome = join(root, "fullhome");
+  mkdirSync(join(fullHome, ".claude"), { recursive: true });
+  writeFileSync(join(fullHome, ".claude.json"), "{}\n");
+  run(["--agent", "claude"], fullHome, cwd);
+  const plainClaude = JSON.parse(readFileSync(join(fullHome, ".claude.json"), "utf8"));
+  check("default setup does not store AU_FULL_TOOLS", plainClaude.mcpServers["agent-universe"].env?.AU_FULL_TOOLS === undefined);
+  run(["--agent", "claude", "--full-tools"], fullHome, cwd);
+  const fullClaude = JSON.parse(readFileSync(join(fullHome, ".claude.json"), "utf8"));
+  check("--full-tools stores AU_FULL_TOOLS=1", fullClaude.mcpServers["agent-universe"].env.AU_FULL_TOOLS === "1", JSON.stringify(fullClaude.mcpServers["agent-universe"]));
+
   console.log("--version / --help");
   const version = execFileSync(process.execPath, [entry, "--version"], { encoding: "utf8" });
   check("version prints 0.5.2", /agent-universe-mcp 0\.5\.2/.test(version), version);

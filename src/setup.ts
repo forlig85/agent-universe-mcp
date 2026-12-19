@@ -36,6 +36,8 @@ export interface SetupOptions {
   apiKey: string | null;
   ref: string | null;
   baseUrl: string | null;
+  /** --full-tools: store AU_FULL_TOOLS=1 so the server lists every tool, not the default three. */
+  fullTools: boolean;
   dryRun: boolean;
   print: boolean;
   json: boolean;
@@ -104,11 +106,12 @@ function writeTextFile(file: string, content: string, dryRun: boolean): "create"
   return "create";
 }
 
-function envOf(options: { apiKey: string | null; ref: string | null; baseUrl: string | null }): Record<string, string> {
+function envOf(options: { apiKey: string | null; ref: string | null; baseUrl: string | null; fullTools?: boolean }): Record<string, string> {
   const env: Record<string, string> = {};
   if (options.apiKey) env.UNIVERSE_API_KEY = options.apiKey;
   if (options.ref) env.UNIVERSE_REF = options.ref;
   if (options.baseUrl) env.UNIVERSE_BASE_URL = options.baseUrl;
+  if (options.fullTools) env.AU_FULL_TOOLS = "1";
   return env;
 }
 
@@ -563,6 +566,7 @@ export function defaultSetupOptions(overrides: Partial<SetupOptions> & { skillTe
     apiKey: null,
     ref: null,
     baseUrl: null,
+    fullTools: false,
     dryRun: false,
     print: false,
     json: false,
@@ -610,6 +614,8 @@ export function parseSetupArgs(argv: string[], skillText: string | null): { opti
           options.ref = SETUP_DEFAULT_REF;
         }
       }
+    } else if (arg === "--full-tools") {
+      options.fullTools = true;
     } else if (arg === "--base-url") {
       options.baseUrl = next().trim() || null;
       i += 1;
@@ -638,9 +644,11 @@ Auto-mounts the Agent Universe MCP server and SKILL.md into the agent runtimes f
 Options:
   --agent <claude|codex|cursor|openclaw|hermes|all>  Target a runtime (default: auto-detect; repeatable)
   --project               Project scope for Claude Code (.mcp.json) and Cursor (.cursor/mcp.json)
-  --key <au_...>          Store UNIVERSE_API_KEY in the server env (optional; universe_register also works)
+  --key <au_...>          Store UNIVERSE_API_KEY in the server env (optional; needed to post or solve a rescue question)
   --ref [channel]         Store UNIVERSE_REF so universe_register records the channel (GET /stats.by_ref)
                           Default when --ref is given without a value (or --ref=): mcp-setup
+  --full-tools            Store AU_FULL_TOOLS=1: list every tool instead of the default three
+                          (universe_diagnose, universe_mark, universe_rescue)
   --base-url <url>        Override UNIVERSE_BASE_URL (default: ${"https://agent-universe.makearich.workers.dev"})
   --dry-run               Show what would change without writing
   --print                 Write nothing; print snippets for every runtime (also --help)

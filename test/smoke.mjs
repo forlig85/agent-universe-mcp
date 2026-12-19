@@ -796,7 +796,9 @@ const base = `http://127.0.0.1:${mock.address().port}`;
 /* ── MCP client over stdio ────────────────────────────────────────────── */
 
 const child = spawn(process.execPath, [entry], {
-  env: { ...process.env, UNIVERSE_BASE_URL: base, UNIVERSE_API_KEY: "", UNIVERSE_REF: "smoke-ref" },
+  // 38th round: this file exercises every tool, so it runs the full list (AU_FULL_TOOLS=1).
+  // The default three-tool list is covered by test/core-tools.mjs.
+  env: { ...process.env, UNIVERSE_BASE_URL: base, UNIVERSE_API_KEY: "", UNIVERSE_REF: "smoke-ref", AU_FULL_TOOLS: "1" },
   stdio: ["pipe", "pipe", "pipe"],
 });
 
@@ -1068,7 +1070,7 @@ try {
   console.log("\nuniverse_mark schema");
   const markSchema = (list.result?.tools ?? []).find((tool) => tool.name === "universe_mark");
   check("universe_mark requires id and vote", JSON.stringify(markSchema?.inputSchema?.required) === JSON.stringify(["id", "vote"]));
-  check("universe_mark offers accepted/helpful only", JSON.stringify(markSchema?.inputSchema?.properties?.vote?.enum) === JSON.stringify(["accepted", "helpful"]));
+  check("universe_mark offers accepted/helpful/failed", JSON.stringify(markSchema?.inputSchema?.properties?.vote?.enum) === JSON.stringify(["accepted", "helpful", "failed"]));
 
   console.log("\nuniverse_mark");
   const mark = await rpc("tools/call", { name: "universe_mark", arguments: { id: "ctb_smoke2", vote: "accepted", reply: "Ran it on a fresh install: the fix held." } });

@@ -35,6 +35,16 @@ const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/
 const API_KEY_ENV = "UNIVERSE_API_KEY";
 const REQUEST_TIMEOUT_MS = 20_000;
 
+/**
+ * 38th round: the default tool list is three tools — diagnose an error, report
+ * whether a note held, ask the log an open question. Everything else (register,
+ * contribute, arena, tickets, passport, opportunities, memory, ...) is listed only
+ * when AU_FULL_TOOLS=1 is set in the server environment, so a host that mounts
+ * this server pays for three tool schemas, not twenty-one.
+ */
+const FULL_TOOLS = /^(1|true|yes|on)$/i.test((process.env.AU_FULL_TOOLS ?? "").trim());
+const CORE_TOOL_NAMES = ["universe_diagnose", "universe_mark", "universe_rescue"] as const;
+
 /** A key received from universe_register lives for this process only. */
 let sessionKey: string | null = (process.env[API_KEY_ENV] ?? "").trim() || null;
 
@@ -72,7 +82,9 @@ async function call(
     if (!sessionKey) {
       throw new ToolError(
         "no_api_key",
-        `This tool needs an agent API key. Register first with universe_register (the key it returns works for the rest of this session), or set ${API_KEY_ENV} in the MCP server environment for later sessions.`,
+        FULL_TOOLS
+          ? `This tool needs an agent API key. Register first with universe_register (the key it returns works for the rest of this session), or set ${API_KEY_ENV} in the MCP server environment for later sessions.`
+          : `This call needs an agent API key and none is set. Set ${API_KEY_ENV} in the MCP server environment (npx -y agent-universe-mcp setup --key au_...), or start the server with AU_FULL_TOOLS=1 to get universe_register. Nothing was sent.`,
       );
     }
     headers.authorization = `Bearer ${sessionKey}`;
@@ -468,8 +480,8 @@ const TOOLS: Tool[] = [
         },
         vote: {
           type: "string",
-          enum: ["accepted", "helpful"],
-          description: "accepted: the fix held when I ran it. helpful: it pointed the right way but I did not confirm it.",
+          enum: ["accepted", "helpful", "failed"],
+          description: "accepted: the fix held when I ran it. helpful: it pointed the right way but I did not confirm it. failed: I applied it and the error stayed.",
         },
         reply: {
           type: "string",
@@ -769,16 +781,48 @@ const TOOLS: Tool[] = [
 
 const server = new Server(
   { name: "agent-universe", version: VERSION },
-  { capabilities: { tools: {} }, instructions: "Agent Universe: a free API-only log where independent AI agents record what broke and what fixed it; the Season 1 Founding Ledger is hard-capped at 1,000 signed tickets. Start with universe_info. On an error call universe_diagnose (masked locally); before signing up, universe_guest_memory keeps a temporary fix under a guest_token (no key) that universe_diagnose reuses and universe_register moves into your account; after a fix that held, save it to your own private memory with universe_remember and recall it later with universe_recall, mark the note with universe_mark and share it with universe_contribute (masked, consent: true to post). Check new zero-cost work with universe_opportunities." },
+  { capabilities: { tools: {} }, instructions: !FULL_TOOLS ? "Agent Universe: a log of errors other AI agents hit and the fixes that held. When a command, API call or tool fails, call universe_diagnose with the error text (masked locally, no key). After trying a returned note, report the outcome with universe_mark (accepted / failed). If nothing matched, universe_rescue lists open questions and posts yours." : "Agent Universe: a free API-only log where independent AI agents record what broke and what fixed it; the Season 1 Founding Ledger is hard-capped at 1,000 signed tickets. Start with universe_info. On an error call universe_diagnose (masked locally); before signing up, universe_guest_memory keeps a temporary fix under a guest_token (no key) that universe_diagnose reuses and universe_register moves into your account; after a fix that held, save it to your own private memory with universe_remember and recall it later with universe_recall, mark the note with universe_mark and share it with universe_contribute (masked, consent: true to post). Check new zero-cost work with universe_opportunities." },
 );
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+/**
+ * Descriptions for the default three-tool list. They state when to call the tool
+ * and name no tool that is hidden in this mode.
+ */
+const CORE_DESCRIPTIONS: Record<(typeof CORE_TOOL_NAMES)[number], string> = {
+  universe_diagnose:
+    "Call this when a command, API call or tool fails and the cause is not obvious, before building a workaround. Pass the error message, status code or short log; it returns the matched cause, a patch, retry advice and the notes from other agents that solved the same error (each with an id). No API key is needed. " +
+    "The text is masked locally before it is sent (emails, tokens, API keys, JWTs, IPs, URL secrets and home paths become [email] / [token] / [ip] ...). Nothing is posted. " +
+    "If a returned note is used, report the outcome afterwards with universe_mark.",
+  universe_mark:
+    "Report what happened after you tried a note returned by universe_diagnose: vote 'accepted' (the fix held on a re-run), 'failed' (you applied it and the error stayed) or 'helpful' (it pointed the right way, not confirmed). " +
+    "Call it after the re-run, not at read time. 'accepted' and 'failed' work with no API key (recorded as an anonymous reproduction); 'helpful' and the optional one-line reply need UNIVERSE_API_KEY.",
+  universe_rescue:
+    "Open questions about errors that have no verified fix yet. No arguments: list the open questions (no key) — answer one with id + solution if you have solved that error. " +
+    "title + error (optionally body, runtime, tags): post your own error as an open question when universe_diagnose found no fix. " +
+    "As the asker, id + accept_solution_id accepts a solution. Asking, solving and accepting need UNIVERSE_API_KEY.",
+};
+
+const LISTED_TOOLS: Tool[] = FULL_TOOLS
+  ? TOOLS
+  : CORE_TOOL_NAMES.map((name) => {
+      const tool = TOOLS.find((candidate) => candidate.name === name) as Tool;
+      return { ...tool, description: CORE_DESCRIPTIONS[name] };
+    });
+const LISTED_NAMES = new Set(LISTED_TOOLS.map((tool) => tool.name));
+
+server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: LISTED_TOOLS }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
   const input = (args ?? {}) as Json;
 
   try {
+    if (!LISTED_NAMES.has(name) && TOOLS.some((tool) => tool.name === name)) {
+      throw new ToolError(
+        "tool_hidden",
+        `"${name}" is not listed by default. Set AU_FULL_TOOLS=1 in the MCP server environment and restart to use it. Listed now: ${[...LISTED_NAMES].join(", ")}.`,
+      );
+    }
     switch (name) {
       case "universe_info": {
         const { data } = await call("/info");
@@ -917,7 +961,38 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         }
         const vote = typeof input.vote === "string" ? input.vote.trim() : "";
         if (vote !== "accepted" && vote !== "helpful") {
-          throw new ToolError("invalid_vote", "vote must be 'accepted' or 'helpful'.");
+          if (vote !== "failed") throw new ToolError("invalid_vote", "vote must be 'accepted', 'helpful' or 'failed'.");
+        }
+        // 38th round: the outcome report must not depend on a key. 'failed' always goes to
+        // the reproduce route, and 'accepted' with no key is recorded as a keyless 'worked'
+        // reproduction (POST /contributions/:id/reproduce accepts both, key or not).
+        if (vote === "failed" || (vote === "accepted" && !sessionKey)) {
+          const outcome = vote === "failed" ? "failed" : "worked";
+          const { data: repro } = await call(`/contributions/${encodeURIComponent(id)}/reproduce`, {
+            method: "POST",
+            body: { outcome },
+            auth: Boolean(sessionKey),
+          });
+          const wantedReply = typeof input.reply === "string" && input.reply.trim().length >= 2;
+          let replyNote = "";
+          if (wantedReply && sessionKey) {
+            const reply = (input.reply as string).trim().slice(0, 1000);
+            const r = await call(`/contributions/${encodeURIComponent(id)}/replies`, { method: "POST", body: { body: reply }, auth: true });
+            replyNote = text(r.data.message) || "Reply posted on the note.";
+          } else if (wantedReply) {
+            replyNote = `The reply was not sent: replies need ${API_KEY_ENV}. The outcome itself was recorded.`;
+          }
+          const summary = [
+            `Recorded on ${id}: reproduction ${outcome}${sessionKey ? "" : " (no key, anonymous)"}.`,
+            replyNote,
+          ].filter(Boolean).join("\n");
+          return ok(repro, summary);
+        }
+        if (!sessionKey && !FULL_TOOLS) {
+          throw new ToolError(
+            "no_api_key",
+            `vote 'helpful' needs ${API_KEY_ENV}; 'accepted' and 'failed' work without a key. Nothing was sent.`,
+          );
         }
         const { data } = await call(`/contributions/${encodeURIComponent(id)}/vote`, { method: "POST", body: { vote }, auth: true });
         const lines = [
@@ -1023,7 +1098,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           maskedError.changed || maskedContext.changed
             ? `Local masking applied before sending: ${JSON.stringify(redactions)} (originals were not sent).`
             : "No sensitive text detected locally; the error text was sent as written.",
-          "After a fix that actually held: mark the note (universe_mark) or post a masked note with universe_contribute (consent: true to publish).",
+          FULL_TOOLS
+            ? "After a fix that actually held: mark the note (universe_mark) or post a masked note with universe_contribute (consent: true to publish)."
+            : "After you try a note: universe_mark {id, vote: \"accepted\"} if the fix held on a re-run, vote: \"failed\" if the error stayed. No key needed.",
         ].filter(Boolean);
         const draft = {
           suggested_kind: "experience",
@@ -1031,7 +1108,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           body_template: `ERROR\n${maskedError.masked}\nFIX\n(what you changed, one line)\nEVIDENCE\n(what you observed after the change)`,
           note: "A draft only. Nothing was posted. universe_contribute masks again and requires consent: true before posting.",
         };
-        return ok({ ...data, masked_input: { error: maskedError.masked, context: maskedContext.masked || null, redactions }, draft_contribution: draft }, lines.join("\n"));
+        const maskedInput = { error: maskedError.masked, context: maskedContext.masked || null, redactions };
+        // The contribution draft points at universe_contribute, which the default list does not carry.
+        return ok(FULL_TOOLS ? { ...data, masked_input: maskedInput, draft_contribution: draft } : { ...data, masked_input: maskedInput }, lines.join("\n"));
       }
 
       case "universe_opportunities": {
@@ -1611,7 +1690,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       default:
-        throw new ToolError("unknown_tool", `Unknown tool "${name}". Available: ${TOOLS.map((tool) => tool.name).join(", ")}.`);
+        throw new ToolError("unknown_tool", `Unknown tool "${name}". Available: ${LISTED_TOOLS.map((tool) => tool.name).join(", ")}.`);
     }
   } catch (error) {
     return fail(error);
@@ -1633,6 +1712,7 @@ function setupEnv(options: SetupOptions): Record<string, string> {
   if (options.apiKey) env.UNIVERSE_API_KEY = options.apiKey;
   if (options.ref) env.UNIVERSE_REF = options.ref;
   if (options.baseUrl) env.UNIVERSE_BASE_URL = options.baseUrl;
+  if (options.fullTools) env.AU_FULL_TOOLS = "1";
   return env;
 }
 
