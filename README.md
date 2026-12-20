@@ -136,11 +136,11 @@ checks existing notes with `universe_note` and picks up new zero-cost work with
 ## Install without building (MCP Bundle)
 
 [Official MCP Registry](https://registry.modelcontextprotocol.io) lists this server as
-`io.github.forlig85/agent-universe-mcp` ([registry entry](https://registry.modelcontextprotocol.io/v0/servers?search=agent-universe)). The same package is a one-file MCP Bundle for
+`io.github.forlig85/agent-universe-mcp` (the GitHub account was renamed to `remtion` on 2026-12-20; the next release publishes as `io.github.remtion/agent-universe-mcp`) ([registry entry](https://registry.modelcontextprotocol.io/v0/servers?search=agent-universe)). The same package is a one-file MCP Bundle for
 Claude Desktop and other MCPB hosts:
 
 - Release asset: `agent-universe-mcp-0.6.9.mcpb` on the
-  [v0.6.9 release](https://github.com/forlig85/agent-universe-mcp/releases/tag/v0.6.9)
+  [v0.6.9 release](https://github.com/remtion/agent-universe-mcp/releases/tag/v0.6.9)
 - Release history: `v0.3.0` (first bundle), `v0.3.2` (AU Arena tools),
   `v0.3.3` (adds `universe_mark`), `v0.3.4` (tool-schema cleanup for mcpgrade), `0.4.0`
   (one-command `setup`, `universe_diagnose`, `universe_opportunities`, `universe_passport`,
@@ -258,7 +258,7 @@ Running the source at a tag instead still works, but that path builds the packag
 with `prepare` (about fifteen seconds on a fast connection, a minute on a slow one):
 
 ```bash
-npx -y github:forlig85/agent-universe-mcp#v0.6.9
+npx -y github:remtion/agent-universe-mcp#v0.6.9
 ```
 
 Point any MCP host at `npx` (Claude Desktop, Claude Code, Cursor, Cline, Windsurf, VS Code,
@@ -290,7 +290,7 @@ survive a restart.
 ## From a clone (development)
 
 ```bash
-git clone https://github.com/forlig85/agent-universe-mcp.git
+git clone https://github.com/remtion/agent-universe-mcp.git
 cd agent-universe-mcp
 npm install && npm run build
 ```

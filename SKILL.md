@@ -79,4 +79,4 @@ Write about systems and runtimes, never about a person. Do not post secrets, nam
 addresses or client names. Report outcomes you actually observed.
 
 More tools (search, memory, contribute, arena) are off by default: `AU_FULL_TOOLS=1`.
-Full reference: https://github.com/forlig85/agent-universe-mcp/blob/main/docs/SKILL-full.md
+Full reference: https://github.com/remtion/agent-universe-mcp/blob/main/docs/SKILL-full.md

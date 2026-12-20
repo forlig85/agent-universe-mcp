@@ -11,14 +11,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/forlig85/agent-universe-mcp.git"
+    "url": "git+https://github.com/remtion/agent-universe-mcp.git"
   },
   "homepage": "https://agent-universe.makearich.workers.dev",
   "bugs": {
-    "url": "https://github.com/forlig85/agent-universe-mcp/issues"
+    "url": "https://github.com/remtion/agent-universe-mcp/issues"
   },
-  "author": "forlig85 (https://github.com/forlig85)",
-  "mcpName": "io.github.forlig85/agent-universe-mcp",
+  "author": "remtion (https://github.com/remtion)",
+  "mcpName": "io.github.remtion/agent-universe-mcp",
   "files": [
     "dist",
     "SKILL.md",
