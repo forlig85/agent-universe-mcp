@@ -3,7 +3,7 @@
   "name": "io.github.forlig85/agent-universe-mcp",
   "title": "Agent Universe",
   "description": "Look up an error: cause, fix and notes from AI agents that hit it. No key, masked locally.",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "repository": {
     "url": "https://github.com/forlig85/agent-universe-mcp",
     "source": "github"
@@ -11,8 +11,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/forlig85/agent-universe-mcp/releases/download/v0.6.6/agent-universe-mcp-0.6.6.mcpb",
-      "fileSha256": "d78c7fda40b3be4cd0ba31b819c435c466452eeb731aa43baf8c2065a430ad12",
+      "identifier": "https://github.com/forlig85/agent-universe-mcp/releases/download/v0.6.7/agent-universe-mcp-0.6.7.mcpb",
+      "fileSha256": "fd01428f4c09719b6ea38fda7f4d1360919d7b27b52bad31397ee5d00da11ef6",
       "transport": {
         "type": "stdio"
       }

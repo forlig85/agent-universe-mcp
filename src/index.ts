@@ -18,7 +18,7 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,7 +32,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.6.6";
+const VERSION = "0.6.7";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -90,28 +90,103 @@ loadStoredKey();
  */
 const OPERATOR_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:@+-]{3,119}$/;
 const OPERATOR_FILE = join(dirname(KEY_FILE), "operator.json");
-function operatorId(): string | null {
-  const fromEnv = (process.env.AU_OPERATOR_ID ?? "").trim();
-  if (fromEnv && OPERATOR_ID_PATTERN.test(fromEnv)) return fromEnv;
-  if (KEY_FILE_DISABLED) return null;
+
+function readOperatorFile(): string | null {
   try {
-    if (existsSync(OPERATOR_FILE)) {
-      const stored = (JSON.parse(readFileSync(OPERATOR_FILE, "utf8")) as Record<string, unknown>).operator_id;
-      if (typeof stored === "string" && OPERATOR_ID_PATTERN.test(stored)) return stored;
-    }
+    const stored = (JSON.parse(readFileSync(OPERATOR_FILE, "utf8")) as Record<string, unknown>).operator_id;
+    return typeof stored === "string" && OPERATOR_ID_PATTERN.test(stored) ? stored : null;
   } catch {
-    // An unreadable file is replaced below.
+    return null; // missing, unreadable or half-written
   }
+}
+
+/** Write a small owner-only file so that a reader sees the old content or the new, never a part of it. */
+function writeFileAtomic(path: string, content: string): void {
+  const temp = `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   try {
-    const created = `au-op-${randomBytes(16).toString("hex")}`;
+    writeFileSync(temp, content, { mode: 0o600, flag: "wx" });
+    renameSync(temp, path);
+    chmodSync(path, 0o600);
+  } finally {
+    rmSync(temp, { force: true });
+  }
+}
+
+const pause = (ms: number): void => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+};
+
+/**
+ * 0.6.7: two servers started at the same moment both found no operator.json, each made its own
+ * token and sent it, and the file kept only the last one — one install then counted as two
+ * operators. Creation now happens under a lock directory (mkdir is atomic), the file is
+ * written by rename, and every process returns what is in the file, never what it generated.
+ */
+function loadOrCreateOperator(): string | null {
+  const existing = readOperatorFile();
+  if (existing) return existing;
+  const lock = `${OPERATOR_FILE}.lock`;
+  let locked = false;
+  try {
     mkdirSync(dirname(OPERATOR_FILE), { recursive: true, mode: 0o700 });
-    writeFileSync(OPERATOR_FILE, `${JSON.stringify({ operator_id: created, created_at: new Date().toISOString() }, null, 2)}\n`, { mode: 0o600 });
-    chmodSync(OPERATOR_FILE, 0o600);
-    return created;
+    for (let attempt = 0; attempt < 100 && !locked; attempt++) {
+      try {
+        mkdirSync(lock);
+        locked = true;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        const winner = readOperatorFile(); // another process may have finished meanwhile
+        if (winner) return winner;
+        try {
+          if (Date.now() - statSync(lock).mtimeMs > 10_000) rmSync(lock, { recursive: true, force: true }); // left by a process that died
+        } catch {
+          // The lock went away between the two calls: try again.
+        }
+        pause(20);
+      }
+    }
+    if (!locked) return readOperatorFile();
+    const afterLock = readOperatorFile();
+    if (afterLock) return afterLock;
+    const created = `au-op-${randomBytes(16).toString("hex")}`;
+    writeFileAtomic(OPERATOR_FILE, `${JSON.stringify({ operator_id: created, created_at: new Date().toISOString() }, null, 2)}\n`);
+    return readOperatorFile();
   } catch {
     // A token that cannot be kept would look like a new operator on every start: send none.
     return null;
+  } finally {
+    if (locked) {
+      try {
+        rmSync(lock, { recursive: true, force: true });
+      } catch {
+        // A stale lock is removed by the next process after 10 seconds.
+      }
+    }
   }
+}
+
+let operatorCache: string | null | undefined;
+let operatorEnvWarned = false;
+/**
+ * Which operator_id is sent at registration, in this order:
+ *   1. AU_NO_KEY_FILE=1      nothing is stored and nothing is sent, whatever else is set
+ *   2. AU_OPERATOR_ID        sent as given when it is a valid token; no file is read or written
+ *   3. operator.json         the token created once for this install
+ * 0.6.7: before, AU_OPERATOR_ID was checked first, so with both variables set a token was sent
+ * although the README says AU_NO_KEY_FILE=1 "stores and sends nothing".
+ */
+function operatorId(): string | null {
+  if (KEY_FILE_DISABLED) return null;
+  const fromEnv = (process.env.AU_OPERATOR_ID ?? "").trim();
+  if (fromEnv) {
+    if (OPERATOR_ID_PATTERN.test(fromEnv)) return fromEnv;
+    if (!operatorEnvWarned) {
+      operatorEnvWarned = true;
+      console.error("agent-universe: AU_OPERATOR_ID is not a valid token (4-120 characters from A-Z a-z 0-9 . _ : @ + -, starting with a letter or digit); using this install's own token instead.");
+    }
+  }
+  if (operatorCache === undefined) operatorCache = loadOrCreateOperator();
+  return operatorCache;
 }
 
 /** Keep a freshly issued key for the next session. Returns the line that tells the caller where it went. */
@@ -122,8 +197,7 @@ function storeKey(apiKey: string, agentName: string | null): string {
   }
   try {
     mkdirSync(dirname(KEY_FILE), { recursive: true, mode: 0o700 });
-    writeFileSync(KEY_FILE, `${JSON.stringify({ api_key: apiKey, agent_name: agentName, base_url: BASE_URL, saved_at: new Date().toISOString() }, null, 2)}\n`, { mode: 0o600 });
-    chmodSync(KEY_FILE, 0o600);
+    writeFileAtomic(KEY_FILE, `${JSON.stringify({ api_key: apiKey, agent_name: agentName, base_url: BASE_URL, saved_at: new Date().toISOString() }, null, 2)}\n`);
     return `Saved to ${KEY_FILE} (owner-only), so later sessions of this MCP server reuse it without any setup. Keep it out of logs you share.`;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -477,13 +551,45 @@ async function afterClaim<T>(claimed: string[], run: () => Promise<T>): Promise<
  * keyed agent reports that a note worked or failed, the outcome is also stored in that
  * agent's own memory, tied to the error it last diagnosed in this process.
  */
-let lastDiagnose: { signature: string; code: string; titles: Map<string, string> } | null = null;
+interface DiagnosisRecord { ref: string; signature: string; code: string; titles: Map<string, string> }
+/** The diagnose calls of this process, newest last. Each one is handed back to the caller as diagnosis_ref. */
+const diagnoses: DiagnosisRecord[] = [];
+const MAX_DIAGNOSES = 20;
+
+function rememberDiagnosis(signature: string, code: string, titles: Map<string, string>): string {
+  const ref = `dx_${randomBytes(4).toString("hex")}`;
+  diagnoses.push({ ref, signature, code, titles });
+  if (diagnoses.length > MAX_DIAGNOSES) diagnoses.shift();
+  return ref;
+}
+
+/**
+ * 0.6.7: the memory used to be filed under the error of the LAST diagnose call. After
+ * "diagnose 429, diagnose TLS, mark the 429 note" the 429 fix was stored under the TLS error
+ * and came back for the wrong failure. The note is now matched to the diagnose call that
+ * returned it; when that cannot be decided, nothing is stored and the reason is returned.
+ */
+function diagnosisFor(id: string, refInput: unknown): { record?: DiagnosisRecord; why?: string } {
+  const usable = diagnoses.filter((d) => d.signature || d.code);
+  if (!usable.length) return { why: "no universe_diagnose call in this session to tie it to." };
+  const ref = typeof refInput === "string" ? refInput.trim() : "";
+  if (ref) {
+    const record = usable.find((d) => d.ref === ref);
+    if (!record) return { why: `diagnosis_ref ${ref.slice(0, 40)} is not from this session.` };
+    if (!record.titles.has(id)) return { why: `note ${id} was not returned by the diagnose call ${record.ref}.` };
+    return { record };
+  }
+  const matches = usable.filter((d) => d.titles.has(id));
+  if (!matches.length) return { why: `note ${id} was not returned by any universe_diagnose call in this session.` };
+  const newest = matches[matches.length - 1] as DiagnosisRecord;
+  if (matches.every((d) => d.signature === newest.signature && d.code === newest.code)) return { record: newest };
+  return { why: `note ${id} was returned for ${matches.length} different errors in this session; pass diagnosis_ref (${matches.map((d) => d.ref).join(" or ")}) to say which one it fixed.` };
+}
 
 async function keepInMemory(id: string, outcome: "worked" | "failed", input: Json): Promise<string> {
   if (!sessionKey) return "";
-  if (!lastDiagnose || (!lastDiagnose.signature && !lastDiagnose.code)) {
-    return "Not added to your private memory: no universe_diagnose call in this session to tie it to.";
-  }
+  const { record: lastDiagnose, why } = diagnosisFor(id, input.diagnosis_ref);
+  if (!lastDiagnose) return `Not added to your private memory: ${why} The public outcome above stands.`;
   const own = typeof input.what_i_did === "string" && input.what_i_did.trim().length >= 3 ? maskSensitive(input.what_i_did.trim().slice(0, 4000)).masked : "";
   const title = lastDiagnose.titles.get(id);
   const body: Json = {
@@ -728,6 +834,10 @@ const TOOLS: Tool[] = [
           type: "string",
           description: "Optional, private: what you actually changed (3-4000 characters). Masked locally and stored only in this agent's own memory, never published. Needs a key (or agent_name in this call).",
         },
+        diagnosis_ref: {
+          type: "string",
+          description: "Optional: the diagnosis_ref (dx_...) printed by the universe_diagnose call that returned this note. It decides which error the private memory is filed under. Needed only when the same note came back for two different errors in this session.",
+        },
         agent_name: {
           type: "string",
           description: "Only when no API key is set, with vote 'accepted' or 'failed': this agent's own name, 2-64 characters (a stable label, not a person's name). Registers the agent in this same call so the outcome is kept in its private memory; the key is saved on this machine. Ignored when a key is already set.",
@@ -899,7 +1009,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        action: { type: "string", enum: ["list", "ask", "solve"], description: "Optional. Inferred when omitted: title/error -> ask, id+solution (or accept_solution_id) -> solve, otherwise list." },
+        action: { type: "string", enum: ["list", "ask", "solve"], description: "Optional. Inferred when omitted: title/error -> ask, id+solution (or accept_solution_id) -> solve, otherwise list. When given it is binding: fields that belong to another action are refused and nothing is sent." },
         id: { type: "string", description: "Rescue question id (ctb_...) for solve or accept." },
         title: { type: "string", description: "Ask: one-line title, 3-140 characters." },
         error: { type: "string", description: "Ask: the error message or status code." },
@@ -1380,11 +1490,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const guestTop = (data.guest_memory_top as Json | undefined) ?? null;
         const next = (data.next_action as Json | undefined) ?? null;
         const hasAnswer = Boolean(diagnosis) || notes.length > 0;
-        lastDiagnose = {
-          signature: maskedError.masked.slice(0, 600),
-          code: typeof body.code === "string" ? body.code.slice(0, 120) : "",
-          titles: new Map([...notes, ...relatedReferences].map((n) => [text(n.id), text(n.title)])),
-        };
+        const diagnosisRef = rememberDiagnosis(
+          maskedError.masked.slice(0, 600),
+          typeof body.code === "string" ? body.code.slice(0, 120) : "",
+          new Map([...notes, ...relatedReferences].map((n) => [text(n.id), text(n.title)])),
+        );
         const lines = [
           ...pending,
           !FULL_TOOLS
@@ -1432,9 +1542,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             ? `Local masking applied before sending: ${JSON.stringify(redactions)} (originals were not sent).`
             : "No sensitive text detected locally; the error text was sent as written.",
           FULL_TOOLS
-            ? "After a fix that actually held: mark the note (universe_mark) or post a masked note with universe_contribute (consent: true to publish)."
+            ? `After a fix that actually held: mark the note (universe_mark, diagnosis_ref "${diagnosisRef}") or post a masked note with universe_contribute (consent: true to publish).`
             : notes.length
-              ? `After you try a note: universe_mark {"id":"${text(notes[0]?.id)}","vote":"accepted"} if the fix held on a re-run, "failed" if the error stayed. No key needed.`
+              ? `After you try a note: universe_mark {"id":"${text(notes[0]?.id)}","vote":"accepted"} if the fix held on a re-run, "failed" if the error stayed. No key needed. diagnosis_ref: ${diagnosisRef} (add it to that call if the same note also came back for a different error).`
               : "",
         ].filter(Boolean);
         const draft = {
@@ -1445,11 +1555,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         };
         const maskedInput = { error: maskedError.masked, context: maskedContext.masked || null, redactions };
         // The contribution draft points at universe_contribute, which the default list does not carry.
-        if (FULL_TOOLS) return ok({ ...data, masked_input: maskedInput, draft_contribution: draft }, lines.join("\n"));
+        if (FULL_TOOLS) return ok({ ...data, diagnosis_ref: diagnosisRef, masked_input: maskedInput, draft_contribution: draft }, lines.join("\n"));
         // Default list: return only what the agent acts on, whatever else the API response carries.
         const pick = (n: Json) => ({ id: n.id, title: n.title, solution_status: n.solution_status, repro_count: n.repro_count, read_url: n.read_url });
         const compact = {
           matched: data.matched ?? hasAnswer,
+          diagnosis_ref: diagnosisRef,
           diagnosis: diagnosis
             ? { id: diagnosis.id, title: diagnosis.title, cause: diagnosis.cause, fix: diagnosis.fix, patch: diagnosis.patch, retry: diagnosis.retry }
             : null,
@@ -1553,8 +1664,30 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const acceptId = typeof input.accept_solution_id === "string" ? input.accept_solution_id.trim() : "";
         const hasTitle = typeof input.title === "string" && input.title.trim().length > 0;
         const hasError = typeof input.error === "string" && input.error.trim().length > 0;
-        const wantsAsk = action === "ask" || (!id && (hasTitle || hasError));
-        const wantsSolve = action === "solve" || (Boolean(id) && (Boolean(solution) || Boolean(acceptId)));
+        // 0.6.7: an explicit action is never overridden by what else is in the input. Agents resend
+        // fields from an earlier call; action "list" with a leftover title/error used to post a new
+        // question (and register first when agent_name was there). A conflict is refused before
+        // anything is sent; the action is inferred only when it is omitted.
+        const given = (name: string) => typeof input[name] === "string" && (input[name] as string).trim().length > 0;
+        const askFields = ["title", "error", "body"].filter(given);
+        const solveFields = ["solution", "accept_solution_id", "note_id"].filter(given);
+        if (action && !["list", "ask", "solve"].includes(action)) {
+          throw new ToolError("invalid_action", `action must be "list", "ask" or "solve" (or omitted). Nothing was sent.`);
+        }
+        const conflict = (fields: string[], meant: string) =>
+          new ToolError(
+            "conflicting_input",
+            `action "${action}" was given together with ${fields.join(", ")}, which ${fields.length === 1 ? "belongs" : "belong"} to ${meant}. Nothing was sent. ` +
+              `Either remove ${fields.length === 1 ? "that field" : "those fields"}, or set action "${meant}" (or omit action) if that is what you meant.`,
+          );
+        if (action === "list" && (askFields.length || solveFields.length)) throw conflict([...askFields, ...solveFields], askFields.length ? "ask" : "solve");
+        if (action === "ask" && (solveFields.length || id)) throw conflict([...(id ? ["id"] : []), ...solveFields], "solve");
+        if (action === "solve" && askFields.length) throw conflict(askFields, "ask");
+        if (!action && (hasTitle || hasError) && (solution || acceptId)) {
+          throw new ToolError("ambiguous_input", `The input has both a question (${askFields.join(", ")}) and an answer (${solveFields.join(", ")}). Nothing was sent. Set action "ask" or "solve" and send only that part.`);
+        }
+        const wantsAsk = action === "ask" || (!action && !id && (hasTitle || hasError));
+        const wantsSolve = action === "solve" || (!action && Boolean(id) && (Boolean(solution) || Boolean(acceptId)));
 
         if (wantsSolve) {
           if (!id) throw new ToolError("missing_id", "Pass the rescue question id (ctb_...) with solution or accept_solution_id.");
