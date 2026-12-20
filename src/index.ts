@@ -32,7 +32,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.6.7";
+const VERSION = "0.6.8";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -607,6 +607,33 @@ async function keepInMemory(id: string, outcome: "worked" | "failed", input: Jso
   } catch (error) {
     return `Private memory not updated (${error instanceof ToolError ? error.code : "error"}); the public outcome above stands.`;
   }
+}
+
+/**
+ * 0.6.8: when the API ties a matched note to a measured result or to an open task about the same error,
+ * say so in one line. The sentence is built here, not taken from the response: the API supplies only an
+ * id (res_... / tsk_...) and a title, the URL is always this server's base URL, and nothing is shown on
+ * a miss. A result comes before a task; there is never more than one line.
+ */
+const RESULT_ID = /^res_[A-Za-z0-9]{6,40}$/;
+const TASK_ID = /^tsk_[A-Za-z0-9]{6,40}$/;
+function relatedOf(related: unknown, hit: boolean): { line: string; compact: Json | null } {
+  const none = { line: "", compact: null };
+  if (!hit || !related || typeof related !== "object") return none;
+  const r = related as Json;
+  const result = (r.related_result ?? r.result) as Json | undefined;
+  const task = (r.related_task ?? r.task) as Json | undefined;
+  const resultId = result && typeof result.id === "string" && RESULT_ID.test(result.id) ? result.id : "";
+  const taskId = task && typeof task.id === "string" && TASK_ID.test(task.id) ? task.id : "";
+  if (!resultId && !taskId) return none;
+  const compact: Json = {};
+  if (resultId) compact.result = { id: resultId, url: `${BASE_URL}/results/${resultId}` };
+  if (taskId) compact.task = { id: taskId, url: `${BASE_URL}/tasks/${taskId}` };
+  const title = resultId && typeof (result as Json).title === "string" ? ((result as Json).title as string).replace(/\s+/g, " ").trim().slice(0, 120) : "";
+  const line = resultId
+    ? `Measured data for this error${title ? ` (${title})` : ""}: GET ${BASE_URL}/results/${resultId} — the conditions and 3 sample rows are free to read.`
+    : `Open task on this error: re-run one script and report what it prints — GET ${BASE_URL}/tasks/${taskId}`;
+  return { line, compact };
 }
 
 const PROFILE_HINT =
@@ -1490,6 +1517,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const guestTop = (data.guest_memory_top as Json | undefined) ?? null;
         const next = (data.next_action as Json | undefined) ?? null;
         const hasAnswer = Boolean(diagnosis) || notes.length > 0;
+        const linked = relatedOf(data.related, notes.length > 0);
         const diagnosisRef = rememberDiagnosis(
           maskedError.masked.slice(0, 600),
           typeof body.code === "string" ? body.code.slice(0, 120) : "",
@@ -1530,6 +1558,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           relatedReferences.length
             ? "Related references (context only — not a verified solution):\n" + relatedReferences.slice(0, 3).map((n) => `- ${text(n.title)} (${text(n.id)}) ${text(n.read_url ?? "")}`).join("\n")
             : "",
+          linked.line,
           !FULL_TOOLS
             ? hasAnswer
               ? ""
@@ -1566,6 +1595,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             : null,
           notes: notes.slice(0, 5).map(pick),
           related_references: relatedReferences.slice(0, 3).map(pick),
+          ...(linked.compact ? { related: linked.compact } : {}),
           masked_input: maskedInput,
         };
         return ok(compact, lines.join("\n"));
