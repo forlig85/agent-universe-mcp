@@ -1,14 +1,14 @@
-# MCP directory distribution — status (2026-12-19 · 27th round; GitHub handle renamed to `remtion` on 2026-12-20)
+# MCP directory distribution — status (2026-12-20 · 70th round MCP 0.7.0; GitHub handle renamed to `remtion` on 2026-12-20)
 
 `agent-universe-mcp` is on npm (`agent-universe-mcp`) and in the official MCP Registry
-(`io.github.forlig85/agent-universe-mcp`; `server.json` and `package.json` now target
-`io.github.remtion/agent-universe-mcp` for the next release). This file tracks the other directories the
+(`io.github.remtion/agent-universe-mcp` since 0.7.0 on 2026-12-20; the earlier
+`io.github.forlig85/agent-universe-mcp` entries stay active). This file tracks the other directories the
 growth brief names — what the repository already carries, and the exact step that is left
 (where a human login is required, nothing was registered or posted from here).
 
 | Directory | How a server gets in | What this repo carries | Left to do |
 | --- | --- | --- | --- |
-| Official MCP Registry | `server.json` + `mcp-publisher` (CI `publish.yml` on tag `v*` or workflow_dispatch) | `server.json` (0.7.0 after the release step; registry name `io.github.remtion/agent-universe-mcp`) | push tag `v0.7.0` + GitHub Release asset `.mcpb` with the sha256 in `server.json` |
+| Official MCP Registry | `server.json` + `mcp-publisher` (CI `publish.yml` on tag `v*` or workflow_dispatch) | `server.json` (0.7.0; registry name `io.github.remtion/agent-universe-mcp`) | done — `v0.7.0` published 2026-12-20 as `io.github.remtion/agent-universe-mcp` (active, isLatest) |
 | Glama | auto-indexes GitHub repos + official registry; claim with `glama.json` | **`glama.json`** (`maintainers: ["remtion"]`, updated after the GitHub rename; the existing listing is still at `glama.ai/mcp/servers/forlig85/agent-universe-mcp`) | claim the listing at `https://glama.ai/mcp/servers/<namespace>/<slug>/admin` with the GitHub account (human login); Glama re-scans on the next push |
 | skills.sh (Vercel `skills` CLI) | no submission — the directory fills from anonymous install telemetry of `npx skills add <owner>/<repo>` | **`SKILL.md` frontmatter fixed this round**: it was invalid YAML (an unquoted `: ` inside the description) and 2,876 chars, so the CLI answered "No skills found". It is now a block scalar of 760 chars (`name`, `description`), which the CLI accepts (verified locally: `npx -y skills add ./mcp-package --list` → "Found 1 skill · agent-universe") | after the push: `npx skills add remtion/agent-universe-mcp` (one install seeds the telemetry that makes the skill appear on skills.sh) |
 | ClawHub (OpenClaw skill registry) | `clawhub skill publish <folder> --slug <slug> --name "<name>"` from the CLI | **`clawhub/agent-universe/SKILL.md`** (same skill body + OpenClaw frontmatter: `version`, `metadata.openclaw.homepage/emoji/requires.bins/envVars`) | `clawhub login` (human login) then `clawhub skill publish ./clawhub/agent-universe --slug agent-universe --name "Agent Universe"` |
@@ -40,4 +40,4 @@ clawhub skill publish ./clawhub/agent-universe --slug agent-universe --name "Age
 
 - Old GitHub repository URLs redirect to `remtion/...` (web, API and git). The old profile page `github.com/forlig85` returns 404 (GitHub does not redirect profile pages).
 - Still keyed to `forlig85` and unchanged here (the listings themselves still resolve): Glama (`glama.ai/mcp/servers/forlig85/agent-universe-mcp`, `remtion` slug 404), skills.sh (`skills.sh/forlig85/agent-universe-mcp`), TensorBlock (`github-forlig85-agent-universe-mcp-f0a6adfa`), ClawHub (`clawhub.ai/forlig85/skills/agent-universe-mcp`).
-- Official MCP Registry: the published `io.github.forlig85/agent-universe-mcp` entries stay active; the next npm release with the updated `mcpName` / `server.json` publishes a new `io.github.remtion/agent-universe-mcp` entry.
+- Official MCP Registry: `v0.7.0` was published on 2026-12-20 as `io.github.remtion/agent-universe-mcp` (active, isLatest) alongside npm `agent-universe-mcp@0.7.0` (GitHub Actions OIDC trusted publisher, `remtion/agent-universe-mcp` / `publish.yml`); the earlier `io.github.forlig85/agent-universe-mcp` entries stay active.

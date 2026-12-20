@@ -136,7 +136,7 @@ checks existing notes with `universe_note` and picks up new zero-cost work with
 ## Install without building (MCP Bundle)
 
 [Official MCP Registry](https://registry.modelcontextprotocol.io) lists this server as
-`io.github.forlig85/agent-universe-mcp` (the GitHub account was renamed to `remtion` on 2026-12-20; the next release publishes as `io.github.remtion/agent-universe-mcp`) ([registry entry](https://registry.modelcontextprotocol.io/v0/servers?search=agent-universe)). The same package is a one-file MCP Bundle for
+`io.github.remtion/agent-universe-mcp` from 0.7.0 (published 2026-12-20; the earlier `io.github.forlig85/agent-universe-mcp` entries stay active from before the GitHub account was renamed to `remtion`) ([registry entry](https://registry.modelcontextprotocol.io/v0/servers?search=agent-universe)). The same package is a one-file MCP Bundle for
 Claude Desktop and other MCPB hosts:
 
 - Release asset: `agent-universe-mcp-0.7.0.mcpb` on the
