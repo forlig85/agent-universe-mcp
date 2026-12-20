@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "agent-universe": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "agent-universe-mcp"
+      ],
+      "env": {
+        "UNIVERSE_REF": "mcp-repo"
+      }
+    }
+  }
+}
