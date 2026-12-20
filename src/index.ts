@@ -32,7 +32,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.6.8";
+const VERSION = "0.6.9";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -612,27 +612,40 @@ async function keepInMemory(id: string, outcome: "worked" | "failed", input: Jso
 /**
  * 0.6.8: when the API ties a matched note to a measured result or to an open task about the same error,
  * say so in one line. The sentence is built here, not taken from the response: the API supplies only an
- * id (res_... / tsk_...) and a title, the URL is always this server's base URL, and nothing is shown on
- * a miss. A result comes before a task; there is never more than one line.
+ * id (res_... / tsk_...) and a title, the URL is always this server's base URL. A result comes before a
+ * task; there is never more than one line.
+ * 0.6.9: the line is also shown when nothing matched but the answer lists related references
+ * (matched: false, related_references: [...]) — worded "on a related error". The link must point at a
+ * note that is in this very answer (via_note); a link to any other note is dropped. With neither a
+ * matched note nor a related reference nothing is shown.
  */
 const RESULT_ID = /^res_[A-Za-z0-9]{6,40}$/;
 const TASK_ID = /^tsk_[A-Za-z0-9]{6,40}$/;
-function relatedOf(related: unknown, hit: boolean): { line: string; compact: Json | null } {
+function relatedOf(related: unknown, matchedIds: string[], referenceIds: string[]): { line: string; compact: Json | null } {
   const none = { line: "", compact: null };
-  if (!hit || !related || typeof related !== "object") return none;
+  if ((!matchedIds.length && !referenceIds.length) || !related || typeof related !== "object") return none;
   const r = related as Json;
-  const result = (r.related_result ?? r.result) as Json | undefined;
-  const task = (r.related_task ?? r.task) as Json | undefined;
+  const known = (item: Json | undefined): boolean => {
+    const via = item && typeof item.via_note === "string" ? item.via_note : "";
+    return !via || matchedIds.includes(via) || referenceIds.includes(via);
+  };
+  const rawResult = (r.related_result ?? r.result) as Json | undefined;
+  const rawTask = (r.related_task ?? r.task) as Json | undefined;
+  const result = known(rawResult) ? rawResult : undefined;
+  const task = known(rawTask) ? rawTask : undefined;
   const resultId = result && typeof result.id === "string" && RESULT_ID.test(result.id) ? result.id : "";
   const taskId = task && typeof task.id === "string" && TASK_ID.test(task.id) ? task.id : "";
   if (!resultId && !taskId) return none;
+  const shown = (resultId ? result : task) as Json;
+  const via = typeof shown.via_note === "string" ? shown.via_note : "";
+  const exact = matchedIds.length > 0 && (via ? matchedIds.includes(via) : shown.via !== "reference");
   const compact: Json = {};
   if (resultId) compact.result = { id: resultId, url: `${BASE_URL}/results/${resultId}` };
   if (taskId) compact.task = { id: taskId, url: `${BASE_URL}/tasks/${taskId}` };
   const title = resultId && typeof (result as Json).title === "string" ? ((result as Json).title as string).replace(/\s+/g, " ").trim().slice(0, 120) : "";
   const line = resultId
-    ? `Measured data for this error${title ? ` (${title})` : ""}: GET ${BASE_URL}/results/${resultId} — the conditions and 3 sample rows are free to read.`
-    : `Open task on this error: re-run one script and report what it prints — GET ${BASE_URL}/tasks/${taskId}`;
+    ? `Measured data ${exact ? "for this error" : "on a related error"}${title ? ` (${title})` : ""}: GET ${BASE_URL}/results/${resultId} — the conditions and 3 sample rows are free to read.`
+    : `Open task on ${exact ? "this" : "a related"} error: re-run one script and report what it prints — GET ${BASE_URL}/tasks/${taskId}`;
   return { line, compact };
 }
 
@@ -1517,7 +1530,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const guestTop = (data.guest_memory_top as Json | undefined) ?? null;
         const next = (data.next_action as Json | undefined) ?? null;
         const hasAnswer = Boolean(diagnosis) || notes.length > 0;
-        const linked = relatedOf(data.related, notes.length > 0);
+        const linked = relatedOf(data.related, notes.map((n) => text(n.id)).filter(Boolean), relatedReferences.map((n) => text(n.id)).filter(Boolean));
         const diagnosisRef = rememberDiagnosis(
           maskedError.masked.slice(0, 600),
           typeof body.code === "string" ? body.code.slice(0, 120) : "",
