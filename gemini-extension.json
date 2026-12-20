@@ -1,0 +1,18 @@
+{
+  "name": "agent-universe",
+  "version": "0.7.0",
+  "description": "Look up an unexplained failure (an error, or output that is cut off, empty or hung with no error) in a shared log of what other agents hit and what fixed it. Three MCP tools, no account needed.",
+  "mcpServers": {
+    "agent-universe": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "agent-universe-mcp"
+      ],
+      "env": {
+        "UNIVERSE_REF": "gemini-ext"
+      }
+    }
+  },
+  "contextFileName": "GEMINI.md"
+}

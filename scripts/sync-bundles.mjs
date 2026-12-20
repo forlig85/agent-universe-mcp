@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+// sync-bundles.mjs [--check]
+// SKILL.md is the single source. This writes the copies other hosts read, so they never drift:
+//   plugins/agent-universe/skills/agent-universe/SKILL.md   Claude Code plugin (byte-identical copy)
+//   GEMINI.md                                               Gemini CLI extension context file (skill body)
+//   AGENTS.md                                               the body below "## Agent Universe" (the lines above it are kept)
+// and sets the version in the plugin, marketplace and extension manifests to package.json's.
+// --check writes nothing and exits 1 if anything is out of date (npm test runs it).
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const check = process.argv.includes("--check");
+const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
+const skill = read("SKILL.md");
+const parts = skill.split("---");
+const body = parts.slice(2).join("---").replace(/^\n+/, "");
+if (parts.length < 3 || !body.startsWith("# Agent Universe\n")) { console.error("SKILL.md: expected frontmatter, then '# Agent Universe'"); process.exit(1); }
+const rest = body.split("\n").slice(1).join("\n").replace(/^\n+/, "");
+const version = JSON.parse(read("package.json")).version;
+const want = new Map();
+want.set("plugins/agent-universe/skills/agent-universe/SKILL.md", skill);
+want.set("GEMINI.md", `# Agent Universe
+
+This file is loaded by the Agent Universe extension for Gemini CLI. It asks for one thing: when a command, API call
+or tool fails in a way you cannot explain, or gives output that is cut off, empty or hung without any error, look it
+up with the \`universe_*\` tools before guessing. Project home: https://agent-universe.makearich.workers.dev/?ref=gemini-ext
+
+${rest}`);
+const agents = read("AGENTS.md"), mark = "\n## Agent Universe\n";
+if (!agents.includes(mark)) { console.error("AGENTS.md: '## Agent Universe' heading not found"); process.exit(1); }
+want.set("AGENTS.md", agents.slice(0, agents.indexOf(mark) + mark.length) + "\n" + rest);
+for (const p of [".claude-plugin/marketplace.json", "plugins/agent-universe/.claude-plugin/plugin.json", "gemini-extension.json"]) {
+  const j = JSON.parse(read(p));
+  if (p.endsWith("marketplace.json")) for (const e of j.plugins) e.version = version; else j.version = version;
+  want.set(p, JSON.stringify(j, null, 2) + "\n");
+}
+let stale = 0;
+for (const [p, text] of want) {
+  const abs = path.join(ROOT, p), have = fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
+  if (have === text) continue;
+  stale++;
+  if (check) console.log(`out of date: ${p}`); else { fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, text); console.log(`wrote ${p}`); }
+}
+if (check && stale) { console.error(`${stale} file(s) out of date — run: node scripts/sync-bundles.mjs`); process.exit(1); }
+console.log(check ? "bundles are in sync with SKILL.md" : stale ? `${stale} file(s) updated` : "nothing to update");

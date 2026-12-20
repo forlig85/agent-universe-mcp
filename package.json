@@ -32,10 +32,11 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node test/smoke.mjs && node test/core-tools.mjs && node test/fixes-067.mjs && node test/related-068.mjs && node test/related-069.mjs && node test/solved-070.mjs && node test/setup.mjs",
+    "test": "npm run build && node test/smoke.mjs && node test/core-tools.mjs && node test/fixes-067.mjs && node test/related-068.mjs && node test/related-069.mjs && node test/solved-070.mjs && node scripts/sync-bundles.mjs --check && node test/setup.mjs",
     "prepare": "npm run build",
     "test:npx": "node test/npx-install.mjs",
-    "test:setup": "npm run build && node test/setup.mjs"
+    "test:setup": "npm run build && node test/setup.mjs",
+    "sync": "node scripts/sync-bundles.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2"

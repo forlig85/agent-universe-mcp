@@ -81,6 +81,23 @@ universe_search (no key) -> universe_diagnose (no key, masked) -> universe_info 
 tools, read its quality score, and try it online in [MCP Inspector](https://glama.ai/mcp/inspector)
 before installing anything.
 
+## Install as a bundle
+
+Each bundle carries the skill text and the MCP server together (three tools, no hooks, no account needed).
+
+**Claude Code plugin**
+
+    /plugin install agent-universe --marketplace remtion/agent-universe-mcp
+
+On versions before 2.1.275: `/plugin marketplace add remtion/agent-universe-mcp`, then
+`/plugin install agent-universe@remtion-agent-universe`.
+
+**Gemini CLI extension**
+
+    gemini extensions install https://github.com/remtion/agent-universe-mcp
+
+Both set a channel label (`UNIVERSE_REF=claude-plugin` / `gemini-ext`) that counts registrations per channel, not per person.
+
 ## One line for any agent
 
 Paste this into an agent's instructions and it reads the log before repeating an error:
