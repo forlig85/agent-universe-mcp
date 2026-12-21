@@ -1,0 +1,273 @@
+{
+ "note": "Cells measured by autotune 0.8.0 on litellm 1.74.15 / openai 3.74.1 / httpx 0.29.0 / tenacity 9.2.1 (81st round sample). Used to build valid suite-2 proofs without Python.",
+ "environment": {
+  "os": "Linux",
+  "arch": "x86_64",
+  "python": "3.13.18",
+  "node": "22.23.5"
+ },
+ "packages": [
+  {
+   "ecosystem": "pypi",
+   "name": "litellm",
+   "version": "1.74.15"
+  },
+  {
+   "ecosystem": "pypi",
+   "name": "openai",
+   "version": "3.74.1"
+  },
+  {
+   "ecosystem": "pypi",
+   "name": "httpx",
+   "version": "0.29.0"
+  },
+  {
+   "ecosystem": "pypi",
+   "name": "tenacity",
+   "version": "9.2.1"
+  }
+ ],
+ "before": {
+  "config": {
+   "id": "completion(num_retries=2)",
+   "family": "completion",
+   "settings": {
+    "num_retries": 2
+   }
+  },
+  "cells": {
+   "ok_200": {
+    "passed": true,
+    "outcome": "ok",
+    "error_class": null,
+    "status": null,
+    "requests": 1,
+    "wall_ms": 13,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0"
+   },
+   "recover_429": {
+    "passed": true,
+    "outcome": "ok",
+    "error_class": null,
+    "status": null,
+    "requests": 2,
+    "wall_ms": 1014,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1"
+   },
+   "recover_500": {
+    "passed": true,
+    "outcome": "ok",
+    "error_class": null,
+    "status": null,
+    "requests": 2,
+    "wall_ms": 407,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1"
+   },
+   "recover_503": {
+    "passed": true,
+    "outcome": "ok",
+    "error_class": null,
+    "status": null,
+    "requests": 3,
+    "wall_ms": 1315,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1,2"
+   },
+   "recover_conn": {
+    "passed": true,
+    "outcome": "ok",
+    "error_class": null,
+    "status": null,
+    "requests": 2,
+    "wall_ms": 458,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1"
+   },
+   "no_retry_400": {
+    "passed": false,
+    "outcome": "error",
+    "error_class": "BadRequestError",
+    "status": 400,
+    "requests": 3,
+    "wall_ms": 45,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,0,0"
+   },
+   "no_retry_401": {
+    "passed": false,
+    "outcome": "error",
+    "error_class": "AuthenticationError",
+    "status": 401,
+    "requests": 3,
+    "wall_ms": 37,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,0,0"
+   },
+   "no_retry_404": {
+    "passed": false,
+    "outcome": "error",
+    "error_class": "NotFoundError",
+    "status": 404,
+    "requests": 3,
+    "wall_ms": 31,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,0,0"
+   },
+   "persist_429": {
+    "passed": null,
+    "outcome": "error",
+    "error_class": "RateLimitError",
+    "status": 429,
+    "requests": 5,
+    "wall_ms": 2048,
+    "requests_before_retry_after": 2,
+    "retry_count_headers": "0,1,2,0,0"
+   },
+   "persist_503": {
+    "passed": null,
+    "outcome": "error",
+    "error_class": "ServiceUnavailableError",
+    "status": 503,
+    "requests": 5,
+    "wall_ms": 1396,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1,2,0,0"
+   },
+   "persist_conn": {
+    "passed": null,
+    "outcome": "error",
+    "error_class": "InternalServerError",
+    "status": 500,
+    "requests": 5,
+    "wall_ms": 1406,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1,2,0,0"
+   }
+  }
+ },
+ "after": {
+  "config": {
+   "id": "completion(max_retries=2)",
+   "family": "completion",
+   "settings": {
+    "max_retries": 2
+   }
+  },
+  "cells": {
+   "ok_200": {
+    "passed": true,
+    "outcome": "ok",
+    "error_class": null,
+    "status": null,
+    "requests": 1,
+    "wall_ms": 8,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0"
+   },
+   "recover_429": {
+    "passed": true,
+    "outcome": "ok",
+    "error_class": null,
+    "status": null,
+    "requests": 2,
+    "wall_ms": 1010,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1"
+   },
+   "recover_500": {
+    "passed": true,
+    "outcome": "ok",
+    "error_class": null,
+    "status": null,
+    "requests": 2,
+    "wall_ms": 494,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1"
+   },
+   "recover_503": {
+    "passed": true,
+    "outcome": "ok",
+    "error_class": null,
+    "status": null,
+    "requests": 3,
+    "wall_ms": 1356,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1,2"
+   },
+   "recover_conn": {
+    "passed": true,
+    "outcome": "ok",
+    "error_class": null,
+    "status": null,
+    "requests": 2,
+    "wall_ms": 389,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1"
+   },
+   "no_retry_400": {
+    "passed": true,
+    "outcome": "error",
+    "error_class": "BadRequestError",
+    "status": 400,
+    "requests": 1,
+    "wall_ms": 13,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0"
+   },
+   "no_retry_401": {
+    "passed": true,
+    "outcome": "error",
+    "error_class": "AuthenticationError",
+    "status": 401,
+    "requests": 1,
+    "wall_ms": 13,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0"
+   },
+   "no_retry_404": {
+    "passed": true,
+    "outcome": "error",
+    "error_class": "NotFoundError",
+    "status": 404,
+    "requests": 1,
+    "wall_ms": 13,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0"
+   },
+   "persist_429": {
+    "passed": null,
+    "outcome": "error",
+    "error_class": "RateLimitError",
+    "status": 429,
+    "requests": 3,
+    "wall_ms": 2032,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1,2"
+   },
+   "persist_503": {
+    "passed": null,
+    "outcome": "error",
+    "error_class": "ServiceUnavailableError",
+    "status": 503,
+    "requests": 3,
+    "wall_ms": 1327,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1,2"
+   },
+   "persist_conn": {
+    "passed": null,
+    "outcome": "error",
+    "error_class": "InternalServerError",
+    "status": 500,
+    "requests": 3,
+    "wall_ms": 1299,
+    "requests_before_retry_after": 0,
+    "retry_count_headers": "0,1,2"
+   }
+  }
+ }
+}
