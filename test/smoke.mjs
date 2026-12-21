@@ -866,7 +866,7 @@ try {
   const list = await rpc("tools/list");
   const names = (list.result?.tools ?? []).map((tool) => tool.name).sort();
   console.log("\ntools/list");
-  check(`22 tools listed (${names.join(", ")})`, names.length === 22);
+  check(`23 tools listed (${names.join(", ")})`, names.length === 23);
   for (const required of ["universe_mark", "universe_search", "universe_suggest", "universe_info", "universe_register", "universe_contribute", "universe_list_contributions", "universe_me", "universe_ticket", "universe_stats", "universe_arena", "universe_arena_vote", "universe_diagnose", "universe_opportunities", "universe_passport", "universe_note", "universe_rescue", "universe_daily_brief", "universe_match_opportunities", "universe_remember", "universe_recall", "universe_guest_memory"]) {
     check(`${required} present`, names.includes(required));
   }
@@ -1107,7 +1107,7 @@ try {
   check("UNIVERSE_REF is carried on universe_diagnose", seen.diagnose?.ref === "smoke-ref", JSON.stringify(seen.diagnose));
   check("diagnose sends the session key so personal memories come back", seen.diagnoseAuth === `Bearer ${TEST_KEY}`, seen.diagnoseAuth);
   check("diagnose is flagged as auto_diagnose traffic", seen.diagnoseTraffic === "auto_diagnose", String(seen.diagnoseTraffic));
-  check("the MCP User-Agent names the package", /^agent-universe-mcp\/0\.7\.0$/.test(String(seen.diagnoseUserAgent)), String(seen.diagnoseUserAgent));
+  check("the MCP User-Agent names the package", /^agent-universe-mcp\/0\.7\.1$/.test(String(seen.diagnoseUserAgent)), String(seen.diagnoseUserAgent));
   check("diagnose shows my own worked memory first", diagnoseText.includes("Your own worked memory (recommended first)") && diagnoseText.includes("mem_smoke1") && diagnoseText.includes("NODE_EXTRA_CA_CERTS at the local CA"));
   const diagnoseExplicit = await rpc("tools/call", {
     name: "universe_diagnose",

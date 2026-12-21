@@ -88,7 +88,7 @@ try {
   await s.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "rel9-test", version: "0.0.0" } });
   s.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized", params: {} })}\n`);
   const list = await s.rpc("tools/list");
-  check("still three tools", (list.result?.tools ?? []).length === 3);
+  check("still four tools", (list.result?.tools ?? []).length === 4);
 
   const refRes = await diagnose(s, "E_REFRES output lost");
   check("no match, a linked related reference: one line, worded as related", count(refRes, "Measured data on a related error") === 1 && refRes.includes(`GET ${base}/results/${RES.id}`) && !refRes.includes("for this error"), refRes.slice(0, 500));

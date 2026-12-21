@@ -153,7 +153,7 @@ try {
   const list = await core.rpc("tools/list");
   const tools = list.result?.tools ?? [];
   const names = tools.map((t) => t.name).sort();
-  check(`exactly three tools (${names.join(", ")})`, JSON.stringify(names) === JSON.stringify(["universe_diagnose", "universe_mark", "universe_rescue"]));
+  check(`exactly four tools (${names.join(", ")})`, JSON.stringify(names) === JSON.stringify(["universe_check_stack", "universe_diagnose", "universe_mark", "universe_rescue"]));
   const blob = JSON.stringify(tools) + instructions;
   for (const hidden of ["universe_register", "universe_info", "universe_contribute", "universe_opportunities", "universe_remember"]) {
     check(`no mention of hidden ${hidden}`, !blob.includes(hidden));
@@ -404,7 +404,7 @@ try {
   await full.rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "core-test", version: "0.0.0" } });
   const fullList = await full.rpc("tools/list");
   const fullNames = (fullList.result?.tools ?? []).map((t) => t.name);
-  check(`full list has 22 tools (${fullNames.length})`, fullNames.length === 22 && fullNames.includes("universe_register"));
+  check(`full list has 23 tools (${fullNames.length})`, fullNames.length === 23 && fullNames.includes("universe_register"));
   full.child.kill();
 } catch (error) {
   failures += 1;

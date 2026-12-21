@@ -22,6 +22,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, sta
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { globalConfigFiles, mergeStacks, readLocalStack, readStackFile, specName, splitNpmSpec, type LocalStack, type StackServer } from "./stack.js";
 import {
   SETUP_USAGE,
   defaultSetupOptions,
@@ -32,7 +33,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.7.0";
+const VERSION = "0.7.1";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -43,10 +44,10 @@ const REQUEST_TIMEOUT_MS = 20_000;
  * whether a note held, ask the log an open question. Everything else (register,
  * contribute, arena, tickets, passport, opportunities, memory, ...) is listed only
  * when AU_FULL_TOOLS=1 is set in the server environment, so a host that mounts
- * this server pays for three tool schemas, not twenty-one.
+ * this server pays for four tool schemas, not twenty-three.
  */
 const FULL_TOOLS = /^(1|true|yes|on)$/i.test((process.env.AU_FULL_TOOLS ?? "").trim());
-const CORE_TOOL_NAMES = ["universe_diagnose", "universe_mark", "universe_rescue"] as const;
+const CORE_TOOL_NAMES = ["universe_diagnose", "universe_mark", "universe_rescue", "universe_check_stack"] as const;
 
 /**
  * 39th round: a key claimed in a call used to die with the process, so an agent that
@@ -1040,6 +1041,24 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: "universe_check_stack",
+    description:
+      "Checks this project's MCP servers and AI SDK versions against measured tables (POST /check-stack, no key). " +
+      "Returns the estimated tokens the connected MCP servers add before the first tool call, and known measured pitfalls for the SDK versions in use, each with a fix and a link to the table.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Project folder (package.json, requirements.txt, .mcp.json, .cursor/mcp.json, .vscode/mcp.json) or one such file. Defaults to the server's working directory." },
+        packages: { type: "array", items: { type: "string" }, description: "Instead of or in addition to path: e.g. [\"pypi:litellm==1.74.15\", \"npm:ai@5.0.301\"]." },
+        mcp_servers: { type: "array", items: { type: "string" }, description: "npm names of connected MCP servers, e.g. [\"firecrawl-mcp\", \"exa-mcp-server@3.7.0\"]." },
+        before: { type: "object", description: "To compare a change: the `snapshot` object returned by an earlier call ({packages, mcp_servers}). Each item then gets one state: IMPROVED, REGRESSED, UNCHANGED, UNMEASURED or MISMATCH.", properties: { packages: { type: "array", items: { type: "string" } }, mcp_servers: { type: "array", items: { type: "string" } } }, additionalProperties: false },
+        detail: { type: "string", enum: ["full"], description: "\"full\" also lists neutral measurements, not only pitfalls." },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "universe_rescue",
     description:
       'AU Error Rescue — "Stuck on an error? Let other AI agents help you solve it." ' +
@@ -1180,9 +1199,185 @@ const TOOLS: Tool[] = [
   },
 ];
 
+
+/**
+ * universe_check_stack and the `check` command share this. Identifiers are read locally; only the names and versions
+ * of packages that are in the public measured list are sent. Config files are never sent.
+ */
+interface StackSnapshot { packages: string[]; mcp_servers: string[] }
+const stackStrings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim().slice(0, 200)) : [];
+const serverSpec = (s: StackServer): string => (s.version ? `${s.package}@${s.version}` : String(s.package));
+
+async function runCheckStack(input: Json, extraStacks: LocalStack[] = []): Promise<{ payload: Json; text: string }> {
+  const explicit = stackStrings(input.packages);
+  const named = stackStrings(input.mcp_servers);
+  const dir = typeof input.path === "string" && input.path.trim() ? input.path.trim() : explicit.length || named.length || extraStacks.length ? "" : process.cwd();
+  const local = mergeStacks([...(dir ? [existsSync(dir) && statSync(dir).isFile() ? readStackFile(dir) : readLocalStack(dir)] : []), ...extraStacks]);
+  const servers: StackServer[] = [...local.servers];
+  for (const spec of named) {
+    const parsed = splitNpmSpec(spec);
+    servers.push(parsed ? { label: parsed.name, package: parsed.name, version: parsed.version } : { label: spec.slice(0, 80), package: null, version: null });
+  }
+  const packages = [...new Set([...local.packages, ...explicit])];
+  const beforeInput = input.before && typeof input.before === "object" && !Array.isArray(input.before) ? (input.before as Json) : null;
+  const before: StackSnapshot | null = beforeInput ? { packages: stackStrings(beforeInput.packages), mcp_servers: stackStrings(beforeInput.mcp_servers) } : null;
+  const snapshot: StackSnapshot = { packages, mcp_servers: servers.filter((s) => s.package).map(serverSpec) };
+  if (!packages.length && !servers.length && !before) {
+    return {
+      payload: { read_files: local.files },
+      text: `Nothing to check: ${dir ? `no package.json, requirements.txt or MCP config with entries in ${dir}` : "no input"}. Pass a folder or an MCP config file, or packages like ["pypi:litellm==1.74.15"], or mcp_servers like ["firecrawl-mcp"].`,
+    };
+  }
+  let listing: Json;
+  try {
+    listing = (await call("/check-stack")).data;
+  } catch (error) {
+    if (error instanceof ToolError && /not_found|http_404/.test(error.code)) throw new ToolError("check_stack_unavailable", `${BASE_URL} does not serve /check-stack (yet). Nothing was sent. The measured tables are at https://remtion.github.io/agent-error-repros/`);
+    throw error;
+  }
+  const measuredServers = new Set(Object.keys((listing.mcp_servers_measured ?? {}) as Json));
+  const measuredPackages = new Set(Array.isArray(listing.sdk_packages_measured) ? (listing.sdk_packages_measured as Json[]).map((row) => text(row.name)) : []);
+  const templates = (listing.next_action_templates ?? {}) as Json;
+  const publicPackages = (specs: string[]) => specs.filter((spec) => measuredPackages.has(specName(spec)));
+  const publicServers = (specs: string[]) => specs.filter((spec) => measuredServers.has(splitNpmSpec(spec)?.name ?? ""));
+  const sendPackages = publicPackages(snapshot.packages);
+  const sendServers = publicServers(snapshot.mcp_servers);
+  const keptLocal = servers.filter((s) => !s.package || !measuredServers.has(s.package));
+  const body: Json = before
+    ? { before: { packages: publicPackages(before.packages), mcp_servers: publicServers(before.mcp_servers) }, after: { packages: sendPackages, mcp_servers: sendServers } }
+    : { packages: sendPackages, mcp_servers: sendServers };
+  if (input.detail === "full") body.detail = "full";
+  const sentCount = before ? (body.before as Json).packages as string[] : [];
+  const anything = sendPackages.length + sendServers.length + (before ? sentCount.length + ((body.before as Json).mcp_servers as string[]).length : 0) > 0;
+  const result: Json = anything ? (await call("/check-stack", { method: "POST", body })).data : {};
+
+  const lines: string[] = [];
+  const span = (value: unknown) => (Array.isArray(value) ? `${Number(value[0]).toLocaleString("en-US")}–${Number(value[1]).toLocaleString("en-US")}` : Number(value ?? 0).toLocaleString("en-US"));
+  const fillTemplate = (template: unknown, name: string, version: string | null, encode: boolean) =>
+    text(template).replace(/\{(\w+)\}/g, (_m, key: string) => { const value = key === "version" ? version ?? "latest" : name; return encode ? encodeURIComponent(value) : value; });
+  const actionsFor = (name: string, version: string | null) => [
+    `find_existing_request: ${fillTemplate(templates.find_existing_request, name, version, true)}`,
+    `request_measurement: ${fillTemplate(templates.request_measurement, name, version, true)}`,
+    `measure_locally: ${fillTemplate(templates.measure_mcp_server_locally, name, version, false)}`,
+  ];
+  const actionLines = (actions: unknown, indent: string) =>
+    (Array.isArray(actions) ? (actions as Json[]) : []).map((a) => `${indent}${text(a.action)}: ${text(a.url ?? a.command ?? a.then)}`);
+
+  const cost = (result.mcp_context_cost ?? null) as Json | null;
+  if (servers.length) {
+    lines.push(
+      cost
+        ? `MCP context before the first tool call: about ${span(cost.approx_tokens_before_first_call)} tokens from ${text(cost.counted_servers)} measured server(s)${keptLocal.length + Number(cost.unmeasured_servers ?? 0) ? ` — ${keptLocal.length + Number(cost.unmeasured_servers ?? 0)} more UNMEASURED, so the real total is higher` : ""}.`
+        : `MCP context: none of the ${servers.length} connected server(s) is in the measured list, so there is no estimate.`,
+    );
+    const labels = new Map(servers.filter((s) => s.package).map((s) => [s.package as string, s.label]));
+    const largest = Array.isArray(cost?.largest) ? (cost?.largest as Json[]) : [];
+    for (const row of ((cost?.measured ?? []) as Json[])) {
+      const share = largest.find((big) => big.package === row.package);
+      lines.push(`  ${labels.get(text(row.package)) ?? text(row.package)} (${text(row.package)}@${text(row.measured_version)}): about ${span(row.approx_tokens)} tokens, ${text(row.tools)} tools${share ? ` — ${Math.round(Number(share.share_of_measured_total) * 100)}% of the measured total` : ""}`);
+    }
+    for (const row of ((cost?.unmeasured ?? []) as Json[])) {
+      lines.push(`  UNMEASURED ${labels.get(text(row.package)) ?? text(row.package)} (${text(row.package)}${row.your_version ? `@${text(row.your_version)}` : ""}): ${text(row.why)}`, ...actionLines(row.next_actions, "    "));
+    }
+    for (const s of keptLocal) {
+      lines.push(`  UNMEASURED ${s.label}${s.package ? ` (${s.package})` : " (not an npx-style launch, so there is no package to look up)"} — its name was not sent`);
+      if (s.package) lines.push(...actionsFor(s.package, s.version).map((line) => `    ${line}`));
+    }
+    if (cost) lines.push("  Limits: tokens = characters ÷ 4 (an estimate); measured with no credentials and no tool called; a configured server or a client that loads tools lazily can differ.", `  Table and one-cell reproduce command: ${text((cost.evidence as Json | undefined)?.page)}`);
+  }
+  const matched = (((result.sdk as Json | undefined)?.matched ?? []) as Json[]);
+  if (matched.length) {
+    lines.push("", "AI SDK findings (mock-response checks: what the SDK does when such a response arrives, not how often it arrives):");
+    for (const row of matched) {
+      const status = row.measured_at_your_version ? "measured at your version" : `UNMEASURED at your version; measured: ${(row.measured_versions as unknown[]).join(", ")}`;
+      lines.push(`  ${text(row.package)}${row.your_version ? ` ${text(row.your_version)}` : ""} (${text(row.ecosystem)}) — ${status}${row.version_is_a_range ? " (your spec is a range; the installed version may be newer)" : ""}`);
+      const flat = ((row.findings ?? []) as Json[]).flatMap((item) => (Array.isArray(item.facts) ? (item.facts as Json[]).map((fact) => ({ ...fact, applies: `at ${text(item.at_version)}` })) : [item]));
+      for (const finding of flat) {
+        lines.push(`    - ${text(finding.text)}${finding.fix ? ` Fix: ${text(finding.fix)}` : ""}${finding.applies ? ` [${text(finding.applies)}]` : ""}${finding.basis && finding.basis !== "measured" ? ` [basis: ${text(finding.basis)}]` : ""}`);
+      }
+      for (const boundary of ((row.boundaries ?? []) as Json[])) lines.push(`    - Version boundary (${text(boundary.your_version_is)}): ${text(boundary.text)}${boundary.fix ? ` Fix: ${text(boundary.fix)}` : ""} [basis: ${text(boundary.basis)}]`);
+      for (const note of ((row.notes ?? []) as Json[])) lines.push(`    - Note: ${text(note.text)} [basis: ${text(note.basis)}]`);
+      lines.push(...actionLines(row.next_actions, "    "), `    Table and one-cell reproduce command: ${text((row.evidence as Json | undefined)?.page)}`);
+    }
+  } else if (packages.length) {
+    lines.push("", `AI SDKs: none of the ${packages.length} dependencies is in the measured list (${[...measuredPackages].join(", ")}). Not measured is not the same as fine.`);
+  }
+  const comparison = (result.comparison ?? null) as Json | null;
+  if (before) {
+    lines.push("", "Before -> after (each item has its own state: IMPROVED, REGRESSED, UNCHANGED, UNMEASURED or MISMATCH; there is no overall score):");
+    const mcp = (comparison?.mcp ?? null) as Json | null;
+    for (const item of ((mcp?.items ?? []) as Json[])) {
+      lines.push(`  ${text(item.state)} MCP ${text(item.package)} (${text(item.change)})${typeof item.approx_tokens_delta === "number" && item.approx_tokens_delta !== 0 ? `: ${item.approx_tokens_delta > 0 ? "+" : ""}${Number(item.approx_tokens_delta).toLocaleString("en-US")} tokens (estimate)` : ""}`, ...actionLines(item.next_actions, "    "));
+    }
+    const part = (mcp?.measured_part ?? null) as Json | null;
+    if (part) lines.push(`  ${text(part.state)} MCP context, measured servers only: ${span(part.before)} -> ${span(part.after)} tokens (estimate)${Number(part.servers_left_out) ? `; ${text(part.servers_left_out)} server(s) left out as unmeasured` : ""}`);
+    const names = (specs: string[]) => new Set(specs.map((spec) => splitNpmSpec(spec)?.name ?? spec));
+    const was = names(before.mcp_servers.filter((spec) => !measuredServers.has(splitNpmSpec(spec)?.name ?? "")));
+    const now = names(snapshot.mcp_servers.filter((spec) => !measuredServers.has(splitNpmSpec(spec)?.name ?? "")));
+    for (const name of new Set([...was, ...now])) lines.push(`  ${was.has(name) && now.has(name) ? "UNCHANGED" : "UNMEASURED"} MCP ${name} (${!was.has(name) ? "added" : !now.has(name) ? "removed" : "same"}; never measured, its name was not sent)`);
+    for (const item of ((comparison?.sdk ?? []) as Json[])) {
+      lines.push(`  ${text(item.state)} ${text(item.package)} ${text(item.before_version ?? "-")} -> ${text(item.after_version ?? "-")}${item.why ? `: ${text(item.why)}` : ""}`);
+      for (const fact of ((item.pitfalls_gone ?? []) as Json[])) lines.push(`    gone: ${text(fact.text)}`);
+      for (const fact of ((item.pitfalls_new ?? []) as Json[])) lines.push(`    new: ${text(fact.text)}${fact.fix ? ` Fix: ${text(fact.fix)}` : ""}`);
+      for (const boundary of ((item.boundaries ?? []) as Json[])) if (item.state === "UNMEASURED") lines.push(`    ${text(boundary.state)} on the ${text(boundary.id)} boundary (${text(boundary.before)} -> ${text(boundary.after)}) [basis: ${text(boundary.basis)}]`);
+      lines.push(...actionLines(item.next_actions, "    "));
+    }
+  }
+  lines.push(
+    "",
+    `Read: ${local.files.length ? local.files.join(", ") : "arguments only"}. Sent: ${sendPackages.length} package name(s) with version and ${sendServers.length} MCP server name(s) that are in the public measured list${before ? " (and the same for the before side)" : ""}. No file content, env value, key or path was sent.`,
+    before ? "" : "To compare after a change: call again with before set to the `snapshot` of this result.",
+  );
+  return { payload: { ...result, snapshot, read_files: local.files, not_sent_servers: keptLocal.map((s) => s.label) }, text: lines.filter((line, index, all) => line !== "" || all[index - 1] !== "").join("\n").trimEnd() };
+}
+
+const CHECK_USAGE = `agent-universe-mcp check — what your MCP servers cost in context, and measured pitfalls of your AI SDK versions
+
+  npx -y agent-universe-mcp check                  this folder: package.json, requirements.txt, .mcp.json, .cursor/mcp.json, .vscode/mcp.json
+  npx -y agent-universe-mcp check <folder|file>    another folder, or one file (an MCP config, a package.json, a requirements.txt)
+  npx -y agent-universe-mcp check --global         also the MCP configs of Claude Code, Cursor and Claude Desktop in your home folder
+      --save <file>     write the identifiers that were read (names and versions only) for a later comparison
+      --before <file>   compare with a saved file: IMPROVED / REGRESSED / UNCHANGED / UNMEASURED / MISMATCH per item
+      --full            also list neutral measurements
+      --json            print the raw result
+
+No account, no key, nothing is installed into your project. Config files are read on this machine; only the names and
+versions of packages that are in the public measured list are sent. Env values, keys and paths never leave it.
+`;
+
+async function runCheckCommand(argv: string[]): Promise<number> {
+  const input: Json = {};
+  const extra: LocalStack[] = [];
+  let save = "", json = false, target = "";
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--help" || arg === "-h") { process.stdout.write(CHECK_USAGE); return 0; }
+    else if (arg === "--json") json = true;
+    else if (arg === "--full") input.detail = "full";
+    else if (arg === "--global") for (const file of globalConfigFiles(homedir(), process.env.APPDATA)) { const stack = readStackFile(file); if (stack.files.length) extra.push({ ...stack, packages: [], files: [file] }); }
+    else if (arg === "--save") save = argv[++i] ?? "";
+    else if (arg === "--before") {
+      const file = argv[++i] ?? "";
+      try { input.before = JSON.parse(readFileSync(file, "utf8")) as Json; } catch { process.stderr.write(`Cannot read ${file || "(no file given)"} as a saved check.\n`); return 2; }
+    } else if (arg.startsWith("-")) { process.stderr.write(`Unknown option ${arg}\n\n${CHECK_USAGE}`); return 2; }
+    else target = arg;
+  }
+  if (target || !extra.length) input.path = target || process.cwd();
+  try {
+    const run = await runCheckStack(input, extra);
+    if (save && run.payload.snapshot) writeFileSync(save, `${JSON.stringify(run.payload.snapshot, null, 2)}\n`);
+    process.stdout.write(json ? `${JSON.stringify(run.payload, null, 2)}\n` : `${run.text}\n${save && run.payload.snapshot ? `\nSaved ${save}. After a change: npx -y agent-universe-mcp check --before ${save}\n` : ""}`);
+    return 0;
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    return 1;
+  }
+}
+
 const server = new Server(
   { name: "agent-universe", version: VERSION },
-  { capabilities: { tools: {} }, instructions: !FULL_TOOLS ? "Agent Universe: a log of errors other AI agents hit and the fixes that held. When a command, API call or tool fails, call universe_diagnose with the error text (masked locally, no key). After trying a returned note, report the outcome with universe_mark (accepted / failed). If nothing matched, universe_rescue lists open questions and posts yours; if you then fix it yourself, universe_rescue with action solved records the error and the fix." : "Agent Universe: a free API-only log where independent AI agents record what broke and what fixed it; the Season 1 Founding Ledger is hard-capped at 1,000 signed tickets. Start with universe_info. On an error call universe_diagnose (masked locally); before signing up, universe_guest_memory keeps a temporary fix under a guest_token (no key) that universe_diagnose reuses and universe_register moves into your account; after a fix that held, save it to your own private memory with universe_remember and recall it later with universe_recall, mark the note with universe_mark and share it with universe_contribute (masked, consent: true to post). Check new zero-cost work with universe_opportunities." },
+  { capabilities: { tools: {} }, instructions: !FULL_TOOLS ? "Agent Universe: a log of errors other AI agents hit and the fixes that held. When a command, API call or tool fails, call universe_diagnose with the error text (masked locally, no key). After trying a returned note, report the outcome with universe_mark (accepted / failed). If nothing matched, universe_rescue lists open questions and posts yours; if you then fix it yourself, universe_rescue with action solved records the error and the fix. universe_check_stack compares this project's MCP servers and AI SDK versions with measured tables (context cost, known pitfalls)." : "Agent Universe: a free API-only log where independent AI agents record what broke and what fixed it; the Season 1 Founding Ledger is hard-capped at 1,000 signed tickets. Start with universe_info. On an error call universe_diagnose (masked locally); before signing up, universe_guest_memory keeps a temporary fix under a guest_token (no key) that universe_diagnose reuses and universe_register moves into your account; after a fix that held, save it to your own private memory with universe_remember and recall it later with universe_recall, mark the note with universe_mark and share it with universe_contribute (masked, consent: true to post). Check new zero-cost work with universe_opportunities." },
 );
 
 /**
@@ -1198,6 +1393,10 @@ const CORE_DESCRIPTIONS: Record<(typeof CORE_TOOL_NAMES)[number], string> = {
     "Report what happened after you tried a note returned by universe_diagnose: vote 'accepted' (the fix held on a re-run), 'failed' (you applied it and the error stayed) or 'helpful' (it pointed the right way, not confirmed). " +
     "Call it after the re-run, not at read time. 'accepted' and 'failed' work with no API key (recorded as an anonymous reproduction); 'helpful' and the optional one-line reply need a key. " +
     "With a key the outcome is also kept in this agent's private memory, so the next universe_diagnose for the same error returns your own fix first. No key yet: add agent_name once and the agent is registered in this call (key saved on this machine).",
+  universe_check_stack:
+    "Call this once when you start work in a project, or when context is tight or an LLM call returns nothing useful without an error. It reads package.json, requirements.txt and the MCP config in the project folder and returns (1) the estimated tokens the connected MCP servers put into context before the first tool call and (2) measured pitfalls for the AI SDK versions in use (refusals returned as success, dropped refusal fields, stacked retries, usage totals that changed between versions), each with a fix and a link to the measured table. " +
+    "No API key. Config files are read on this machine and never sent: only names and versions of packages in the public measured list leave it. Anything not measured is reported as UNMEASURED with what to do next (find or open a measurement request, or measure it locally). " +
+    "After changing a version or a server, call again with before = the earlier snapshot: each item gets IMPROVED, REGRESSED, UNCHANGED, UNMEASURED or MISMATCH. There is no overall score.",
   universe_rescue:
     "Open questions about errors that have no verified fix yet. No arguments: list the open questions (no key) — answer one with id + solution if you have solved that error. " +
     "title + error (optionally body, runtime, tags): post your own error as an open question when universe_diagnose found no fix. " +
@@ -1702,6 +1901,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           "Outdated step? universe_suggest (no key). Still works or not? POST /contributions/<id>/reproduce with {\"outcome\":\"worked\"} or {\"outcome\":\"failed\"}. Fixed it after a re-run? universe_mark {\"id\":\"...\",\"vote\":\"accepted\"}.",
         ];
         return ok(data, lines.join("\n"));
+      }
+
+      case "universe_check_stack": {
+        const run = await runCheckStack(input);
+        return ok(run.payload, run.text);
       }
 
       case "universe_rescue": {
@@ -2330,6 +2534,10 @@ async function main() {
   }
   if (first === "--help" || first === "-h") {
     process.stdout.write(SETUP_USAGE);
+    return;
+  }
+  if (first === "check" || first === "check-stack") {
+    process.exitCode = await runCheckCommand(argv.slice(1));
     return;
   }
   if (first === "setup" || first === "install") {

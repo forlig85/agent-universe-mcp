@@ -87,7 +87,7 @@ try {
   s.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized", params: {} })}\n`);
   const list = await s.rpc("tools/list");
   const schema = JSON.stringify(list.result?.tools ?? []);
-  check("still three tools, and the schema does not mention the new line", (list.result?.tools ?? []).length === 3 && !/related|Measured data|Open task/.test(schema), `${schema.length} chars`);
+  check("still four tools, and the schema does not mention the new line", (list.result?.tools ?? []).length === 4 && !/related|Measured data|Open task/.test(schema), `${schema.length} chars`);
 
   const plain = await diagnose(s, "E_PLAIN pipe closed");
   check("no link from the API: nothing is added", !/Measured data|Open task on this error|"related"/.test(plain));

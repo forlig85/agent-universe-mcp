@@ -86,7 +86,7 @@ try {
   console.log("1. the default surface");
   const tools = (await s.rpc("tools/list")).result?.tools ?? [];
   const rescue = tools.find((t) => t.name === "universe_rescue");
-  check("still exactly three tools", tools.length === 3);
+  check("still exactly four tools", tools.length === 4);
   check("action lists solved", JSON.stringify(rescue?.inputSchema?.properties?.action?.enum) === JSON.stringify(["list", "ask", "solve", "solved"]));
   check("no new input field was added", Object.keys(rescue?.inputSchema?.properties ?? {}).length === 18, String(Object.keys(rescue?.inputSchema?.properties ?? {}).length));
   const blob = JSON.stringify(tools) + (init.result?.instructions ?? "");

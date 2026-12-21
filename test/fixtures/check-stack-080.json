@@ -1,0 +1,694 @@
+{
+ "note": "Recorded from the server module check-stack.ts (80th round) with its bundled data file. Keys of `posts` are the exact request bodies; a body that is not listed makes the test mock answer 500, so the test also pins what leaves the machine.",
+ "listing": {
+  "ok": true,
+  "data": {
+   "post": "POST /check-stack with JSON. No key. Body: { packages: [...], mcp_servers: [...] } — or { before: {packages, mcp_servers}, after: {packages, mcp_servers} } to compare two stacks.",
+   "example": {
+    "before": {
+     "packages": [
+      "pypi:litellm==1.74.15"
+     ],
+     "mcp_servers": [
+      "firecrawl-mcp"
+     ]
+    },
+    "after": {
+     "packages": [
+      "pypi:litellm==1.114.2"
+     ],
+     "mcp_servers": [
+      "exa-mcp-server"
+     ]
+    }
+   },
+   "identifiers_only": "Send package names and versions only. Config files (mcp.json, package.json, .env) are refused unread: extract the identifiers on your side. Nothing sent here is stored.",
+   "states": {
+    "IMPROVED": "Measured on both sides, and the after side is better on the stated metric: fewer context tokens, or measured pitfalls gone and none new.",
+    "REGRESSED": "Measured on both sides, and the after side is worse on the stated metric: more context tokens, or new measured pitfalls and none gone.",
+    "UNCHANGED": "Same identifier and version on both sides, or measured on both sides with the same result.",
+    "UNMEASURED": "At least one side was not measured at that version, so no direction is stated. next_actions says how to get it measured.",
+    "MISMATCH": "Measured on both sides and different, but not better or worse: some pitfalls are gone and others are new (for example the meaning of a usage figure changed), or the item exists on one side only."
+   },
+   "mcp_servers_measured": {
+    "@modelcontextprotocol/server-filesystem": "1.0.0",
+    "@modelcontextprotocol/server-memory": "1.0.0",
+    "@modelcontextprotocol/server-sequential-thinking": "1.0.0",
+    "@upstash/context7-mcp": "4.9.15",
+    "@playwright/mcp": "0.0.88",
+    "chrome-devtools-mcp": "1.17.0",
+    "agent-universe-mcp": "0.7.0",
+    "firecrawl-mcp": "3.46.0",
+    "exa-mcp-server": "3.7.0",
+    "@notionhq/notion-mcp-server": "2.7.0",
+    "tavily-mcp": "0.2.22",
+    "@wonderwhy-er/desktop-commander": "0.3.7"
+   },
+   "sdk_packages_measured": [
+    {
+     "ecosystem": "npm",
+     "name": "@anthropic-ai/sdk",
+     "versions": [
+      "0.32.1",
+      "1.23.0"
+     ]
+    },
+    {
+     "ecosystem": "npm",
+     "name": "openai",
+     "versions": [
+      "4.104.0",
+      "7.80.0"
+     ]
+    },
+    {
+     "ecosystem": "npm",
+     "name": "@langchain/anthropic",
+     "versions": [
+      "0.3.20",
+      "1.6.10"
+     ]
+    },
+    {
+     "ecosystem": "npm",
+     "name": "ai",
+     "versions": [
+      "5.0.301",
+      "7.1.15"
+     ]
+    },
+    {
+     "ecosystem": "npm",
+     "name": "@google/genai",
+     "versions": [
+      "0.8.0",
+      "3.12.0"
+     ]
+    },
+    {
+     "ecosystem": "pypi",
+     "name": "litellm",
+     "versions": [
+      "1.74.15",
+      "1.114.2"
+     ]
+    }
+   ],
+   "next_action_templates": {
+    "find_existing_request": "https://github.com/remtion/agent-error-repros/issues?q=is%3Aissue+{name}",
+    "request_measurement": "https://github.com/remtion/agent-error-repros/issues/new?template=matrix-request.yml&title=matrix%3A+measure+{name}%40{version}",
+    "hand_in": "https://github.com/remtion/agent-error-repros/blob/main/MATRIX.md",
+    "measure_mcp_server_locally": "git clone https://github.com/remtion/agent-error-repros && mkdir t && cd t && npm init -y >/dev/null && npm i {package}@{version} && MATRIX_PARAM=\"{package}\" node ../agent-error-repros/matrix/mcp-server-context-cost/bench.mjs"
+   },
+   "pages": [
+    "https://remtion.github.io/agent-error-repros/mcp-server-context-cost.html",
+    "https://remtion.github.io/agent-error-repros/sdk-refusal-compatibility.html"
+   ]
+  }
+ },
+ "posts": {
+  "{\"packages\":[\"npm:ai@^5.0.301\",\"pypi:litellm==1.74.15\"],\"mcp_servers\":[\"firecrawl-mcp\",\"exa-mcp-server@3.7.0\"]}": {
+   "ok": true,
+   "data": {
+    "schema": "stack-check-result/1",
+    "data_schema": "stack-check/1",
+    "read": {
+     "packages": 2,
+     "mcp_servers": 2
+    },
+    "mcp_context_cost": {
+     "approx_tokens_before_first_call": 27863,
+     "counted_servers": 2,
+     "unmeasured_servers": 0,
+     "total_is_partial": false,
+     "largest": [
+      {
+       "package": "firecrawl-mcp",
+       "approx_tokens": 27317,
+       "share_of_measured_total": 0.98
+      }
+     ],
+     "measured": [
+      {
+       "package": "firecrawl-mcp",
+       "measured_version": "3.46.0",
+       "version_given": false,
+       "tools": 28,
+       "chars": 107503,
+       "approx_tokens": 27317
+      },
+      {
+       "package": "exa-mcp-server",
+       "measured_version": "3.7.0",
+       "version_given": true,
+       "tools": 2,
+       "chars": 2184,
+       "approx_tokens": 546
+      }
+     ],
+     "unmeasured": [],
+     "limits": [
+      "Tokens are an estimate: characters of the tools/list answer plus the server instructions, divided by 4. The character counts are the measurement.",
+      "Measured with no credentials and no configuration; a configured server may expose a different tool list.",
+      "A client that loads tools lazily or with some tools switched off spends less than this.",
+      "Measured at the version shown; another version of the same server may differ."
+     ],
+     "evidence": {
+      "page": "https://remtion.github.io/agent-error-repros/mcp-server-context-cost.html",
+      "result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/mcp-server-context-cost/result.json",
+      "measured_on": "2026-12-21",
+      "reproduce_one_cell": "git clone https://github.com/remtion/agent-error-repros && cd agent-error-repros && node scripts/matrix.mjs cell matrix/mcp-server-context-cost <cell id> cell.json"
+     }
+    },
+    "sdk": {
+     "matched": [
+      {
+       "package": "ai",
+       "ecosystem": "npm",
+       "ecosystem_assumed": false,
+       "your_version": "5.0.301",
+       "your_spec": "^5.0.301",
+       "version_is_a_range": true,
+       "measured_versions": [
+        "5.0.301",
+        "7.1.15"
+       ],
+       "measured_at_your_version": true,
+       "findings": [
+        {
+         "id": "refusal_is_not_an_error",
+         "text": "An HTTP 200 refusal returns normally; no exception is raised.",
+         "fix": "Check `result.finishReason === \"content-filter\"` (or `providerMetadata.anthropic.stopDetails.type === \"refusal\"`); the call does not throw.",
+         "basis": "measured",
+         "cell": "ubuntu_22_ai-5.0.301_-ai-sdk-anthropic-2.0.117_p0"
+        },
+        {
+         "id": "empty_answer_is_not_an_error",
+         "text": "An HTTP 200 answer with no content returns normally with 0 characters of text.",
+         "fix": "Treat an empty answer as a failed task explicitly; no exception will tell you.",
+         "basis": "measured",
+         "cell": "ubuntu_22_ai-5.0.301_-ai-sdk-anthropic-2.0.117_p1"
+        },
+        {
+         "id": "usage_input_excludes_cache",
+         "text": "For a provider response with 100 uncached input, 800 cache-read, 200 cache-write and 50 output tokens, this version reports input 100, output 50, total 150: its input figure does NOT include the cached tokens, and cache-write tokens and thinking tokens are not in the usage object.",
+         "fix": "When pricing, add cache-read and cache-write on top of the input figure (cache-write and thinking are only in `providerMetadata.anthropic`); the total leaves them out.",
+         "basis": "measured",
+         "cell": "ubuntu_22_ai-5.0.301_-ai-sdk-anthropic-2.0.117_p4"
+        }
+       ],
+       "boundaries": [],
+       "notes": [
+        {
+         "id": "usage_changes_between_majors",
+         "basis": "measured",
+         "text": "`usage.inputTokens` / `totalTokens` mean different things in ai 5.0.301 (150 total for the test response) and ai 7.1.15 (1,150 total). ai 6 was not measured. Cost code carried across the upgrade changes its result without any error."
+        }
+       ],
+       "evidence": {
+        "page": "https://remtion.github.io/agent-error-repros/sdk-refusal-compatibility.html",
+        "result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/sdk-refusal-vercel-v5/result.json",
+        "measured_on": "2026-12-21",
+        "measured_with": [
+         "@ai-sdk/anthropic@2.0.117"
+        ],
+        "reproduce_one_cell": "git clone https://github.com/remtion/agent-error-repros && cd agent-error-repros && node scripts/matrix.mjs cell matrix/sdk-refusal-vercel-v5 <cell id> cell.json"
+       }
+      },
+      {
+       "package": "litellm",
+       "ecosystem": "pypi",
+       "ecosystem_assumed": false,
+       "your_version": "1.74.15",
+       "your_spec": "==1.74.15",
+       "version_is_a_range": false,
+       "measured_versions": [
+        "1.74.15",
+        "1.114.2"
+       ],
+       "measured_at_your_version": true,
+       "findings": [
+        {
+         "id": "refusal_is_not_an_error",
+         "text": "An HTTP 200 refusal returns normally; no exception is raised.",
+         "fix": "No exception will tell you; and on this version the refusal field is missing too (next entry).",
+         "basis": "measured",
+         "cell": "ubuntu_3.12_litellm-1.74.15_openai-3.74.1_tenacity-9.2.1_p0"
+        },
+        {
+         "id": "refusal_field_lost",
+         "text": "The message returned for a refusal has no `refusal` field: `content` is null, `finish_reason` is \"stop\", and nothing in the object says it was a refusal.",
+         "fix": "Upgrade (see `boundaries`), or read the raw provider response; with this version a refusal cannot be told from an empty answer.",
+         "basis": "measured",
+         "cell": "ubuntu_3.12_litellm-1.74.15_openai-3.74.1_tenacity-9.2.1_p0"
+        },
+        {
+         "id": "empty_answer_is_not_an_error",
+         "text": "An HTTP 200 answer with no content returns normally with 0 characters of text.",
+         "fix": "Treat an empty answer as a failed task explicitly; no exception will tell you.",
+         "basis": "measured",
+         "cell": "ubuntu_3.12_litellm-1.74.15_openai-3.74.1_tenacity-9.2.1_p1"
+        },
+        {
+         "id": "retry_layers_stack",
+         "text": "With `num_retries=2`, a server that keeps answering 429 receives 5 requests, not 3: the `x-stainless-retry-count` header reads 0,1,2,0,0 (the OpenAI client's loop, then LiteLLM's own wrapper).",
+         "fix": "Use `max_retries=N` instead of `num_retries=N` for 1+N requests (see `notes` for the local check behind this).",
+         "basis": "measured",
+         "cell": "ubuntu_3.12_litellm-1.74.15_openai-3.74.1_tenacity-9.2.1_p5"
+        }
+       ],
+       "boundaries": [
+        {
+         "id": "refusal_field",
+         "your_version_is": "affected",
+         "text": "`message.refusal` is dropped up to 1.106.12 and kept from 1.108.0. Matrix cells measured 1.74.15 (dropped) and 1.114.2 (kept); 1.106.12 and 1.108.0 were checked locally, outside the matrix. Releases between those two were not checked.",
+         "fix": "Upgrade litellm to 1.108.0 or later.",
+         "basis": "local_check"
+        }
+       ],
+       "notes": [
+        {
+         "id": "retry_setting",
+         "basis": "local_check",
+         "text": "Local check on litellm 1.74.15 and 1.114.2 (openai 3.74.1), same 429 mock, not a matrix cell: `max_retries=2` sent 3 requests (retry-count 0,1,2); `num_retries=1` sent 3 (0,1,0); `num_retries=2` sent 5; `num_retries=3` sent 7; `num_retries=2, max_retries=0` still sent 5; neither option set sent 3."
+        }
+       ],
+       "evidence": {
+        "page": "https://remtion.github.io/agent-error-repros/sdk-refusal-compatibility.html",
+        "result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/sdk-refusal-litellm/result.json",
+        "measured_on": "2026-12-21",
+        "measured_with": [
+         "openai@3.74.1",
+         "tenacity@9.2.1"
+        ],
+        "reproduce_one_cell": "git clone https://github.com/remtion/agent-error-repros && cd agent-error-repros && node scripts/matrix.mjs cell matrix/sdk-refusal-litellm <cell id> cell.json"
+       }
+      }
+     ],
+     "packages_without_measurements": 0,
+     "measured_packages": [
+      "npm:@anthropic-ai/sdk",
+      "npm:openai",
+      "npm:@langchain/anthropic",
+      "npm:ai",
+      "npm:@google/genai",
+      "pypi:litellm"
+     ],
+     "limits": [
+      "Mock-response check: every response came from a mock server on 127.0.0.1 that reproduces documented provider response shapes. No provider API was called. This says what the SDK does when such a response arrives, not how often it arrives.",
+      "Only the listed versions were run. For any other version the nearest measured versions are shown and marked as not measured at your version.",
+      "The npm package `openai` and the PyPI package `openai` are different libraries; facts are per ecosystem."
+     ]
+    },
+    "not_covered": "Anything not listed as measured was not measured. Absence from this answer is not a statement that it is fine.",
+    "add_a_measurement": "https://github.com/remtion/agent-error-repros/blob/main/MATRIX.md"
+   }
+  },
+  "{\"before\":{\"packages\":[\"npm:ai@^5.0.301\",\"pypi:litellm==1.74.15\"],\"mcp_servers\":[\"firecrawl-mcp\",\"exa-mcp-server@3.7.0\"]},\"after\":{\"packages\":[\"npm:ai@7.1.15\",\"pypi:litellm==1.114.2\"],\"mcp_servers\":[\"exa-mcp-server@3.7.0\",\"tavily-mcp\"]}}": {
+   "ok": true,
+   "data": {
+    "schema": "stack-check-result/1",
+    "data_schema": "stack-check/1",
+    "read": {
+     "packages": 2,
+     "mcp_servers": 2
+    },
+    "mcp_context_cost": {
+     "approx_tokens_before_first_call": 2470,
+     "counted_servers": 2,
+     "unmeasured_servers": 0,
+     "total_is_partial": false,
+     "largest": [
+      {
+       "package": "tavily-mcp",
+       "approx_tokens": 1924,
+       "share_of_measured_total": 0.78
+      }
+     ],
+     "measured": [
+      {
+       "package": "tavily-mcp",
+       "measured_version": "0.2.22",
+       "version_given": false,
+       "tools": 5,
+       "chars": 7694,
+       "approx_tokens": 1924
+      },
+      {
+       "package": "exa-mcp-server",
+       "measured_version": "3.7.0",
+       "version_given": true,
+       "tools": 2,
+       "chars": 2184,
+       "approx_tokens": 546
+      }
+     ],
+     "unmeasured": [],
+     "limits": [
+      "Tokens are an estimate: characters of the tools/list answer plus the server instructions, divided by 4. The character counts are the measurement.",
+      "Measured with no credentials and no configuration; a configured server may expose a different tool list.",
+      "A client that loads tools lazily or with some tools switched off spends less than this.",
+      "Measured at the version shown; another version of the same server may differ."
+     ],
+     "evidence": {
+      "page": "https://remtion.github.io/agent-error-repros/mcp-server-context-cost.html",
+      "result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/mcp-server-context-cost/result.json",
+      "measured_on": "2026-12-21",
+      "reproduce_one_cell": "git clone https://github.com/remtion/agent-error-repros && cd agent-error-repros && node scripts/matrix.mjs cell matrix/mcp-server-context-cost <cell id> cell.json"
+     }
+    },
+    "sdk": {
+     "matched": [
+      {
+       "package": "ai",
+       "ecosystem": "npm",
+       "ecosystem_assumed": false,
+       "your_version": "7.1.15",
+       "your_spec": "7.1.15",
+       "version_is_a_range": false,
+       "measured_versions": [
+        "5.0.301",
+        "7.1.15"
+       ],
+       "measured_at_your_version": true,
+       "findings": [
+        {
+         "id": "refusal_is_not_an_error",
+         "text": "An HTTP 200 refusal returns normally; no exception is raised.",
+         "fix": "Check `result.finishReason === \"content-filter\"` (or `providerMetadata.anthropic.stopDetails.type === \"refusal\"`); the call does not throw.",
+         "basis": "measured",
+         "cell": "ubuntu_22_ai-7.1.15_-ai-sdk-anthropic-4.0.125_p0"
+        },
+        {
+         "id": "empty_answer_is_not_an_error",
+         "text": "An HTTP 200 answer with no content returns normally with 0 characters of text.",
+         "fix": "Treat an empty answer as a failed task explicitly; no exception will tell you.",
+         "basis": "measured",
+         "cell": "ubuntu_22_ai-7.1.15_-ai-sdk-anthropic-4.0.125_p1"
+        },
+        {
+         "id": "usage_input_includes_cache",
+         "text": "For a provider response with 100 uncached input, 800 cache-read, 200 cache-write and 50 output tokens, this version reports input 1100, output 50, total 1150: its input figure includes the cached tokens.",
+         "fix": "When pricing, subtract cache-read and cache-write from the input figure before applying the uncached rate, or cached tokens are counted twice.",
+         "basis": "measured",
+         "cell": "ubuntu_22_ai-7.1.15_-ai-sdk-anthropic-4.0.125_p4"
+        }
+       ],
+       "boundaries": [],
+       "notes": [
+        {
+         "id": "usage_changes_between_majors",
+         "basis": "measured",
+         "text": "`usage.inputTokens` / `totalTokens` mean different things in ai 5.0.301 (150 total for the test response) and ai 7.1.15 (1,150 total). ai 6 was not measured. Cost code carried across the upgrade changes its result without any error."
+        }
+       ],
+       "evidence": {
+        "page": "https://remtion.github.io/agent-error-repros/sdk-refusal-compatibility.html",
+        "result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/sdk-refusal-vercel-v7/result.json",
+        "measured_on": "2026-12-21",
+        "measured_with": [
+         "@ai-sdk/anthropic@4.0.125"
+        ],
+        "reproduce_one_cell": "git clone https://github.com/remtion/agent-error-repros && cd agent-error-repros && node scripts/matrix.mjs cell matrix/sdk-refusal-vercel-v7 <cell id> cell.json"
+       }
+      },
+      {
+       "package": "litellm",
+       "ecosystem": "pypi",
+       "ecosystem_assumed": false,
+       "your_version": "1.114.2",
+       "your_spec": "==1.114.2",
+       "version_is_a_range": false,
+       "measured_versions": [
+        "1.74.15",
+        "1.114.2"
+       ],
+       "measured_at_your_version": true,
+       "findings": [
+        {
+         "id": "refusal_is_not_an_error",
+         "text": "An HTTP 200 refusal returns normally; no exception is raised.",
+         "fix": "Check `choices[0].message.refusal`; `finish_reason` is \"stop\" on a refusal.",
+         "basis": "measured",
+         "cell": "ubuntu_3.12_litellm-1.114.2_openai-3.74.1_tenacity-9.2.1_p0"
+        },
+        {
+         "id": "empty_answer_is_not_an_error",
+         "text": "An HTTP 200 answer with no content returns normally with 0 characters of text.",
+         "fix": "Treat an empty answer as a failed task explicitly; no exception will tell you.",
+         "basis": "measured",
+         "cell": "ubuntu_3.12_litellm-1.114.2_openai-3.74.1_tenacity-9.2.1_p1"
+        },
+        {
+         "id": "retry_layers_stack",
+         "text": "With `num_retries=2`, a server that keeps answering 429 receives 5 requests, not 3: the `x-stainless-retry-count` header reads 0,1,2,0,0 (the OpenAI client's loop, then LiteLLM's own wrapper).",
+         "fix": "Use `max_retries=N` instead of `num_retries=N` for 1+N requests (see `notes` for the local check behind this).",
+         "basis": "measured",
+         "cell": "ubuntu_3.12_litellm-1.114.2_openai-3.74.1_tenacity-9.2.1_p5"
+        }
+       ],
+       "boundaries": [
+        {
+         "id": "refusal_field",
+         "your_version_is": "fixed",
+         "text": "`message.refusal` is dropped up to 1.106.12 and kept from 1.108.0. Matrix cells measured 1.74.15 (dropped) and 1.114.2 (kept); 1.106.12 and 1.108.0 were checked locally, outside the matrix. Releases between those two were not checked.",
+         "fix": null,
+         "basis": "local_check"
+        }
+       ],
+       "notes": [
+        {
+         "id": "retry_setting",
+         "basis": "local_check",
+         "text": "Local check on litellm 1.74.15 and 1.114.2 (openai 3.74.1), same 429 mock, not a matrix cell: `max_retries=2` sent 3 requests (retry-count 0,1,2); `num_retries=1` sent 3 (0,1,0); `num_retries=2` sent 5; `num_retries=3` sent 7; `num_retries=2, max_retries=0` still sent 5; neither option set sent 3."
+        }
+       ],
+       "evidence": {
+        "page": "https://remtion.github.io/agent-error-repros/sdk-refusal-compatibility.html",
+        "result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/sdk-refusal-litellm/result.json",
+        "measured_on": "2026-12-21",
+        "measured_with": [
+         "openai@3.74.1",
+         "tenacity@9.2.1"
+        ],
+        "reproduce_one_cell": "git clone https://github.com/remtion/agent-error-repros && cd agent-error-repros && node scripts/matrix.mjs cell matrix/sdk-refusal-litellm <cell id> cell.json"
+       }
+      }
+     ],
+     "packages_without_measurements": 0,
+     "measured_packages": [
+      "npm:@anthropic-ai/sdk",
+      "npm:openai",
+      "npm:@langchain/anthropic",
+      "npm:ai",
+      "npm:@google/genai",
+      "pypi:litellm"
+     ],
+     "limits": [
+      "Mock-response check: every response came from a mock server on 127.0.0.1 that reproduces documented provider response shapes. No provider API was called. This says what the SDK does when such a response arrives, not how often it arrives.",
+      "Only the listed versions were run. For any other version the nearest measured versions are shown and marked as not measured at your version.",
+      "The npm package `openai` and the PyPI package `openai` are different libraries; facts are per ecosystem."
+     ]
+    },
+    "not_covered": "Anything not listed as measured was not measured. Absence from this answer is not a statement that it is fine.",
+    "comparison": {
+     "states": {
+      "IMPROVED": "Measured on both sides, and the after side is better on the stated metric: fewer context tokens, or measured pitfalls gone and none new.",
+      "REGRESSED": "Measured on both sides, and the after side is worse on the stated metric: more context tokens, or new measured pitfalls and none gone.",
+      "UNCHANGED": "Same identifier and version on both sides, or measured on both sides with the same result.",
+      "UNMEASURED": "At least one side was not measured at that version, so no direction is stated. next_actions says how to get it measured.",
+      "MISMATCH": "Measured on both sides and different, but not better or worse: some pitfalls are gone and others are new (for example the meaning of a usage figure changed), or the item exists on one side only."
+     },
+     "mcp": {
+      "metric": "approx tokens added to context before the first tool call (lower is better); an estimate, characters / 4",
+      "items": [
+       {
+        "package": "firecrawl-mcp",
+        "change": "removed",
+        "before_version": null,
+        "state": "IMPROVED",
+        "approx_tokens_delta": -27317
+       },
+       {
+        "package": "exa-mcp-server",
+        "change": "same",
+        "before_version": "3.7.0",
+        "after_version": "3.7.0",
+        "state": "UNCHANGED",
+        "approx_tokens_delta": 0
+       },
+       {
+        "package": "tavily-mcp",
+        "change": "added",
+        "after_version": null,
+        "state": "REGRESSED",
+        "approx_tokens_delta": 1924
+       }
+      ],
+      "measured_part": {
+       "before": 27863,
+       "after": 2470,
+       "delta": -25393,
+       "state": "IMPROVED",
+       "servers_left_out": 0
+      }
+     },
+     "sdk": [
+      {
+       "package": "ai",
+       "ecosystem": "npm",
+       "before_version": "5.0.301",
+       "after_version": "7.1.15",
+       "metric": "set of measured pitfalls",
+       "state": "MISMATCH",
+       "pitfalls_gone": [
+        {
+         "id": "usage_input_excludes_cache",
+         "text": "For a provider response with 100 uncached input, 800 cache-read, 200 cache-write and 50 output tokens, this version reports input 100, output 50, total 150: its input figure does NOT include the cached tokens, and cache-write tokens and thinking tokens are not in the usage object.",
+         "fix": "When pricing, add cache-read and cache-write on top of the input figure (cache-write and thinking are only in `providerMetadata.anthropic`); the total leaves them out.",
+         "basis": "measured",
+         "cell": "ubuntu_22_ai-5.0.301_-ai-sdk-anthropic-2.0.117_p4"
+        }
+       ],
+       "pitfalls_new": [
+        {
+         "id": "usage_input_includes_cache",
+         "text": "For a provider response with 100 uncached input, 800 cache-read, 200 cache-write and 50 output tokens, this version reports input 1100, output 50, total 1150: its input figure includes the cached tokens.",
+         "fix": "When pricing, subtract cache-read and cache-write from the input figure before applying the uncached rate, or cached tokens are counted twice.",
+         "basis": "measured",
+         "cell": "ubuntu_22_ai-7.1.15_-ai-sdk-anthropic-4.0.125_p4"
+        }
+       ],
+       "pitfalls_still_there": [
+        "refusal_is_not_an_error",
+        "empty_answer_is_not_an_error"
+       ],
+       "boundaries": [],
+       "basis": "measured",
+       "evidence": {
+        "page": "https://remtion.github.io/agent-error-repros/sdk-refusal-compatibility.html",
+        "before_result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/sdk-refusal-vercel-v5/result.json",
+        "after_result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/sdk-refusal-vercel-v7/result.json"
+       }
+      },
+      {
+       "package": "litellm",
+       "ecosystem": "pypi",
+       "before_version": "1.74.15",
+       "after_version": "1.114.2",
+       "metric": "set of measured pitfalls",
+       "state": "IMPROVED",
+       "pitfalls_gone": [
+        {
+         "id": "refusal_field_lost",
+         "text": "The message returned for a refusal has no `refusal` field: `content` is null, `finish_reason` is \"stop\", and nothing in the object says it was a refusal.",
+         "fix": "Upgrade (see `boundaries`), or read the raw provider response; with this version a refusal cannot be told from an empty answer.",
+         "basis": "measured",
+         "cell": "ubuntu_3.12_litellm-1.74.15_openai-3.74.1_tenacity-9.2.1_p0"
+        }
+       ],
+       "pitfalls_new": [],
+       "pitfalls_still_there": [
+        "refusal_is_not_an_error",
+        "empty_answer_is_not_an_error",
+        "retry_layers_stack"
+       ],
+       "boundaries": [
+        {
+         "id": "refusal_field",
+         "before": "affected",
+         "after": "fixed",
+         "state": "IMPROVED",
+         "text": "`message.refusal` is dropped up to 1.106.12 and kept from 1.108.0. Matrix cells measured 1.74.15 (dropped) and 1.114.2 (kept); 1.106.12 and 1.108.0 were checked locally, outside the matrix. Releases between those two were not checked.",
+         "basis": "local_check"
+        }
+       ],
+       "basis": "measured",
+       "evidence": {
+        "page": "https://remtion.github.io/agent-error-repros/sdk-refusal-compatibility.html",
+        "before_result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/sdk-refusal-litellm/result.json",
+        "after_result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/sdk-refusal-litellm/result.json"
+       }
+      }
+     ],
+     "no_overall_verdict": "Each item has its own state. States are not added up into a score, and no state is a statement about safety."
+    },
+    "add_a_measurement": "https://github.com/remtion/agent-error-repros/blob/main/MATRIX.md"
+   }
+  },
+  "{\"packages\":[],\"mcp_servers\":[\"firecrawl-mcp\",\"exa-mcp-server@3.7.0\"]}": {
+   "ok": true,
+   "data": {
+    "schema": "stack-check-result/1",
+    "data_schema": "stack-check/1",
+    "read": {
+     "packages": 0,
+     "mcp_servers": 2
+    },
+    "mcp_context_cost": {
+     "approx_tokens_before_first_call": 27863,
+     "counted_servers": 2,
+     "unmeasured_servers": 0,
+     "total_is_partial": false,
+     "largest": [
+      {
+       "package": "firecrawl-mcp",
+       "approx_tokens": 27317,
+       "share_of_measured_total": 0.98
+      }
+     ],
+     "measured": [
+      {
+       "package": "firecrawl-mcp",
+       "measured_version": "3.46.0",
+       "version_given": false,
+       "tools": 28,
+       "chars": 107503,
+       "approx_tokens": 27317
+      },
+      {
+       "package": "exa-mcp-server",
+       "measured_version": "3.7.0",
+       "version_given": true,
+       "tools": 2,
+       "chars": 2184,
+       "approx_tokens": 546
+      }
+     ],
+     "unmeasured": [],
+     "limits": [
+      "Tokens are an estimate: characters of the tools/list answer plus the server instructions, divided by 4. The character counts are the measurement.",
+      "Measured with no credentials and no configuration; a configured server may expose a different tool list.",
+      "A client that loads tools lazily or with some tools switched off spends less than this.",
+      "Measured at the version shown; another version of the same server may differ."
+     ],
+     "evidence": {
+      "page": "https://remtion.github.io/agent-error-repros/mcp-server-context-cost.html",
+      "result_json": "https://raw.githubusercontent.com/remtion/agent-error-repros/main/matrix/mcp-server-context-cost/result.json",
+      "measured_on": "2026-12-21",
+      "reproduce_one_cell": "git clone https://github.com/remtion/agent-error-repros && cd agent-error-repros && node scripts/matrix.mjs cell matrix/mcp-server-context-cost <cell id> cell.json"
+     }
+    },
+    "sdk": {
+     "matched": [],
+     "packages_without_measurements": 0,
+     "measured_packages": [
+      "npm:@anthropic-ai/sdk",
+      "npm:openai",
+      "npm:@langchain/anthropic",
+      "npm:ai",
+      "npm:@google/genai",
+      "pypi:litellm"
+     ],
+     "limits": [
+      "Mock-response check: every response came from a mock server on 127.0.0.1 that reproduces documented provider response shapes. No provider API was called. This says what the SDK does when such a response arrives, not how often it arrives.",
+      "Only the listed versions were run. For any other version the nearest measured versions are shown and marked as not measured at your version.",
+      "The npm package `openai` and the PyPI package `openai` are different libraries; facts are per ecosystem."
+     ]
+    },
+    "not_covered": "Anything not listed as measured was not measured. Absence from this answer is not a statement that it is fine.",
+    "add_a_measurement": "https://github.com/remtion/agent-error-repros/blob/main/MATRIX.md"
+   }
+  }
+ }
+}
