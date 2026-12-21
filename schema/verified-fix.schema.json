@@ -111,7 +111,7 @@
         "candidates": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "passes", "requests_until_error", "failed_rules"], "properties": { "id": { "type": "string", "maxLength": 140 }, "passes": { "type": "boolean" }, "requests_until_error": { "type": "integer", "minimum": 0 }, "failed_rules": { "type": "array", "items": { "$ref": "#/$defs/rule_code" } } } } },
         "billing": { "type": "object", "additionalProperties": false, "required": ["measured", "note"], "properties": { "measured": { "const": false }, "note": { "type": "string", "maxLength": 300 } } },
         "network": { "$ref": "#/$defs/network" },
-        "patch": { "type": ["object", "null"], "additionalProperties": false, "required": ["files", "sites", "applies", "parses"], "properties": { "files": { "type": "integer" }, "sites": { "type": "integer" }, "applies": { "type": "boolean" }, "parses": { "type": "boolean" } } },
+        "patch": { "type": ["object", "null"], "additionalProperties": false, "required": ["files", "sites", "applies", "parses", "checked_with"], "description": "0.8.2: present only when change is patch; applies means git apply (or patch) applied it to a copy and the result matched byte for byte", "properties": { "files": { "type": "integer", "minimum": 1 }, "sites": { "type": "integer", "minimum": 1 }, "applies": { "const": true }, "parses": { "const": true }, "checked_with": { "enum": ["git", "patch"] } } },
         "privacy": { "$ref": "#/$defs/privacy" },
         "proof_sha256": { "$ref": "#/$defs/sha256", "description": "sha256 of the record without this field, keys sorted (see canonical() in autotune.ts)" }
       }

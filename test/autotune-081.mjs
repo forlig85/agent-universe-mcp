@@ -15,7 +15,7 @@ let failures = 0;
 const check = (label, condition, extra) => { if (condition) console.log(`  PASS  ${label}`); else { failures += 1; console.log(`  FAIL  ${label}${extra !== undefined ? ` — ${String(typeof extra === "string" ? extra : JSON.stringify(extra)).slice(0, 500)}` : ""}`); } };
 const scratch = mkdtempSync(join(tmpdir(), "au-autotune-test-"));
 
-console.log("Agent Universe autotune test\n\nscanner");
+console.log("Agent Universe autotune test\n\nsettings");
 const SAMPLE = `import litellm
 from litellm import Router, completion
 
@@ -47,28 +47,8 @@ const proj = join(scratch, "acme-internal-billing"); mkdirSync(join(proj, "pkg")
 mkdirSync(join(proj, ".venv", "lib"), { recursive: true });
 writeFileSync(join(proj, "pkg", "llm.py"), SAMPLE);
 writeFileSync(join(proj, ".venv", "lib", "ignored.py"), "import litellm\nlitellm.completion(num_retries=9)\n");
-const sites = A.findSites(proj);
-const brief = sites.map((s) => `${s.line}:${s.family}:${JSON.stringify(s.settings)}`);
-check("finds the six call sites, ignores comments, strings, docstrings, f-strings, == and .venv", JSON.stringify(brief) === JSON.stringify(['4:global:{"num_retries":2}', '10:completion:{"num_retries":2}', '16:completion:{"num_retries":2,"max_retries":0}', '20:router:{"num_retries":3}', '23:async:{"num_retries":2}', '25:unknown:{"max_retries":4}']), brief);
-check("relative, forward-slash file names", sites.every((s) => s.file === "pkg/llm.py"));
 check("parseSettings allowlist", JSON.stringify(A.parseSettings("num_retries=2, retry_strategy=exponential_backoff_retry")) === '{"num_retries":2,"retry_strategy":"exponential_backoff_retry"}' && A.parseSettings("num_retries=2; api_key=sk") === null && A.parseSettings("num_retries=99") === null && A.parseSettings("retry_strategy=rm -rf") === null);
-
-console.log("\npatch");
-const pick = sites.filter((s) => s.family === "completion" || s.family === "global");
-const built = A.buildPatch(proj, pick, { max_retries: 2 });
-const after = built.files[0].after;
-check("rewrites both completion calls and comments out the process-wide line", built.sites === 3 && after.includes("num_retries=2, timeout") === false && after.includes("max_retries=2, timeout=30)") && /\n        max_retries=2,\n    \)/.test(after) && after.includes("# litellm.num_retries = 2") && !/\n {8}max_retries=0/.test(after), after);
-check("leaves Router, acompletion, unknown calls, comments and strings alone", after.includes("num_retries=3)") && after.includes("acompletion(model=\"openai/x\", messages=[], num_retries=2)") && after.includes("SomethingElse(max_retries=4)") && after.includes("# num_retries=9 in a comment") && after.includes('"num_retries=7 in a string"'));
-check("patch applies to the original and gives the same text", A.applyUnified(SAMPLE, built.patch) === after);
-check("hunks list only changed lines as - / +", (built.patch.match(/^[-+](?![-+])/gm) ?? []).length === 7, built.patch);
-const gitOk = spawnSync("git", ["--version"]).status === 0;
-if (gitOk) {
-  spawnSync("git", ["init", "-q"], { cwd: proj }); writeFileSync(join(scratch, "fix.patch"), built.patch);
-  check("git apply --check accepts it", spawnSync("git", ["apply", "--check", join(scratch, "fix.patch")], { cwd: proj }).status === 0);
-} else console.log("  SKIP  git apply --check (git not found)");
-const rt = A.buildPatch(proj, sites.filter((s) => s.family === "router"), { num_retries: 2 });
-check("router patch changes only num_retries", rt.files[0].after.includes("num_retries=2)") && rt.sites === 1 && A.applyUnified(SAMPLE, rt.patch) === rt.files[0].after);
-check("no patch when nothing changes", A.buildPatch(proj, sites.filter((s) => s.family === "router"), { num_retries: 3 }).patch === "");
+// 0.8.2: project scanning and patching are tested in test/autotune-patch-082.mjs (Python ast + git apply)
 
 console.log("\njudging and ranking (synthetic cells)");
 const cell = (scenario, outcome, requests, extra = {}) => ({ scenario, outcome, error_class: outcome === "ok" ? null : "RateLimitError", status: outcome === "ok" ? null : 429, requests, wall_ms: 100 * requests, passed: null, early_after_retry_after: 0, retry_count_headers: null, ...extra });
@@ -152,7 +132,7 @@ else {
     check("comparison uses only the five states", proof.comparison.every((r) => ["IMPROVED", "REGRESSED", "UNCHANGED", "UNMEASURED", "MISMATCH"].includes(r.state)));
     check("no outbound connection and no project-specific value in the proof", proof.network.outbound_blocked === 0 && !text.includes("acme") && !text.includes(scratch) && !/https?:/.test(text));
     check("exact package versions recorded", proof.packages.find((p) => p.name === "litellm").version && /^\d/.test(proof.packages.find((p) => p.name === "openai").version));
-    if (proof.change === "patch") check("au-fix.patch written, applies, parses", existsSync(join(scratch, "out", "au-fix.patch")) && proof.patch.applies && proof.patch.parses);
+    if (proof.change === "patch") check("au-fix.patch written, checked with git apply or patch, parses", existsSync(join(scratch, "out", "au-fix.patch")) && proof.patch.applies && proof.patch.parses && ["git", "patch"].includes(proof.patch.checked_with));
     check("the project itself is unchanged", readFileSync(join(proj, "pkg", "llm.py"), "utf8") === SAMPLE);
     const v = await A.verifyProof(readFileSync(join(scratch, "out", "au-proof.json"), "utf8"), { root: proj, python: py, out: join(scratch, "out") });
     check("--verify in the same environment: reproduced", v.ok && v.record.verdict === "reproduced" && v.record.target_integrity === true, v.message);

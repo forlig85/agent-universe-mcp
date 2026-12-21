@@ -23,7 +23,7 @@ const toCell = (id, c) => ({ scenario: id, outcome: c.outcome, error_class: c.er
 const measuredFrom = (side) => A.judge(A.make(side.config.family, side.config.settings), Object.fromEntries(Object.entries(side.cells).map(([id, c]) => [id, toCell(id, c)])));
 const before = measuredFrom(FX.before), after = measuredFrom(FX.after);
 const env = { python: FX.environment.python, os: FX.environment.os, arch: FX.environment.arch, packages: Object.fromEntries(FX.packages.map((p) => [p.name, p.version])) };
-const valid = A.buildProof({ env, before, after, source: "detected", change: "patch", rows: A.compare(before, after), measured: [before, after], outboundBlocked: 0, patchCheck: { files: 1, sites: 3, applies: true, parses: true }, measuredOn: "2026-12-21" });
+const valid = A.buildProof({ env, before, after, source: "detected", change: "patch", rows: A.compare(before, after), measured: [before, after], outboundBlocked: 0, patchCheck: { files: 1, sites: 3, applies: true, parses: true, checked_with: "git" }, measuredOn: "2026-12-21" });
 
 console.log("Agent Universe --verify input checks (0.8.1)\n");
 check("suite version is 2", A.SUITE_VERSION === "2" && valid.suite.version === "2");
@@ -60,7 +60,9 @@ const CASES = [
   ["early request where there is no 429", reseal((p) => { p.after.cells.persist_503.requests_before_retry_after = 1; }), /no 429 in this scenario/],
   ["litellm version missing", reseal((p) => { p.packages[0].version = null; }), /litellm has no exact version/],
   ["a package listed twice", reseal((p) => { p.packages.push(clone(p.packages[0])); }), /once each/],
-  ["change=patch without a passing patch check", reseal((p) => { p.patch = null; }), /patch check did not pass/],
+  ["change=patch without a passing patch check", reseal((p) => { p.patch = null; }), /not checked with git apply or patch/],
+  ["change=patch checked only by the tool itself (the 0.8.0 failure)", reseal((p) => { p.patch.checked_with = null; }), /not checked with git apply or patch/],
+  ["a patch check recorded without a patch", reseal((p) => { p.change = "no_change"; }), /recorded but change is not patch/],
   ["a 0.8.0 record (suite 1)", reseal((p) => { p.suite.version = "1"; }), /accepts version 2 only/],
   ["another record kind", { ...valid, record: "verification" }, /not a au-verified-fix\/1 retry_autotune fix record/],
 ];

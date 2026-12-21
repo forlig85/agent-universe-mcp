@@ -137,3 +137,164 @@ else:
 
 emit({"type": "done", "outbound_blocked": BLOCKED["count"]})
 `;
+
+/**
+ * 0.8.2: the project scanner and rewriter, run in the user's Python (3.9+; needs no third-party package).
+ * Python's own `ast` decides what is a LiteLLM call: `litellm.completion` / `litellm.Router` through an `import
+ * litellm [as x]`, or `completion` / `Router` imported from litellm and not redefined in the module. A call is
+ * rewritten only when every retry keyword is a literal, there is no *args / **kwargs, its settings are exactly the
+ * measured ones, and no comment sits in a removed span. Process-wide `litellm.num_retries = N` is reported, never
+ * rewritten. After rewriting, the file is parsed again and every LiteLLM call is compared with the original: only
+ * the retry keywords of the rewritten calls may differ.
+ * Input (stdin): {"root": str, "files": [relative paths], "before": settings|null, "after": settings|null}
+ * Output (stdout): one JSON object.
+ */
+export const SITES_PY = String.raw`
+import ast, json, os, sys
+
+RETRY = ("num_retries", "max_retries", "retry_strategy")
+STRATEGIES = ("constant_retry", "exponential_backoff_retry")
+job = json.loads(sys.stdin.read())
+root = job["root"]
+out = {"python_ok": sys.version_info >= (3, 9), "files": []}
+
+def litellm_names(tree):
+    mod, comp, acomp, router = set(), set(), set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                if a.name == "litellm": mod.add(a.asname or "litellm")
+        elif isinstance(node, ast.ImportFrom) and node.module == "litellm" and node.level == 0:
+            for a in node.names:
+                target = {"completion": comp, "acompletion": acomp, "Router": router}.get(a.name)
+                if target is not None: target.add(a.asname or a.name)
+    shadow = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): shadow.add(node.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            for t in (node.targets if isinstance(node, ast.Assign) else [node.target]):
+                if isinstance(t, ast.Name): shadow.add(t.id)
+    return mod - shadow, comp - shadow, acomp - shadow, router - shadow
+
+def family_of(call, names):
+    mod, comp, acomp, router = names
+    f = call.func
+    if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in mod:
+        return {"completion": "completion", "acompletion": "async", "Router": "router"}.get(f.attr), "%s.%s" % (f.value.id, f.attr)
+    if isinstance(f, ast.Name):
+        if f.id in comp: return "completion", f.id
+        if f.id in acomp: return "async", f.id
+        if f.id in router: return "router", f.id
+    return None, None
+
+def literal(kw):
+    v = kw.value
+    if kw.arg == "retry_strategy":
+        return v.value if isinstance(v, ast.Constant) and isinstance(v.value, str) and v.value in STRATEGIES else None
+    if isinstance(v, ast.Constant) and type(v.value) is int and 0 <= v.value <= 10: return v.value
+    return None
+
+def offsets(src):
+    starts, pos = [0], 0
+    for line in src.split(b"\n")[:-1]:
+        pos += len(line) + 1
+        starts.append(pos)
+    return lambda line, col: starts[line - 1] + col
+
+def calls_of(tree, names):
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            fam, callee = family_of(node, names)
+            if fam: found.append((node, fam, callee))
+    found.sort(key=lambda x: (x[0].lineno, x[0].col_offset))
+    return found
+
+def shape(call):
+    rest = [ast.dump(a) for a in call.args] + [ast.dump(k) for k in call.keywords if k.arg not in RETRY]
+    return json.dumps(rest)
+
+def settings_of(call):
+    s = {}
+    for k in call.keywords:
+        if k.arg in RETRY:
+            val = literal(k)
+            if val is None: return None
+            s[k.arg] = val
+    return s
+
+def rewrite_text(n, after):
+    parts = []
+    if "num_retries" in after: parts.append("num_retries=%d" % after["num_retries"])
+    if "max_retries" in after: parts.append("max_retries=%d" % after["max_retries"])
+    if "retry_strategy" in after: parts.append('retry_strategy="%s"' % after["retry_strategy"])
+    return ", ".join(parts)
+
+for rel in job["files"]:
+    path = os.path.join(root, *rel.split("/"))
+    entry = {"file": rel, "sites": [], "globals": []}
+    out["files"].append(entry)
+    try:
+        src = open(path, "rb").read()
+        src.decode("utf-8")
+        tree = ast.parse(src)
+    except Exception:
+        entry["error"] = "unreadable_or_invalid_python"
+        continue
+    names = litellm_names(tree)
+    if not any(names): continue
+    for node in ast.walk(tree):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, (ast.AugAssign, ast.AnnAssign)) else []
+        for t in targets:
+            if isinstance(t, ast.Attribute) and t.attr in RETRY and isinstance(t.value, ast.Name) and t.value.id in names[0]:
+                v = node.value
+                entry["globals"].append({"line": node.lineno, "key": t.attr, "value": v.value if isinstance(v, ast.Constant) and type(v.value) in (int, str) else None})
+    at = offsets(src)
+    edits = []
+    for call, fam, callee in calls_of(tree, names):
+        kws = [k for k in call.keywords if k.arg in RETRY]
+        site = {"line": call.lineno, "callee": callee[:60], "family": fam, "settings": settings_of(call), "rewrite": False, "reason": None}
+        entry["sites"].append(site)
+        if not kws and fam != "router" and fam != "completion": continue
+        if site["settings"] is None: site["reason"] = "dynamic"; continue
+        if any(k.arg is None for k in call.keywords) or any(isinstance(a, ast.Starred) for a in call.args): site["reason"] = "kwargs"; continue
+        if fam == "async": site["reason"] = "async"; continue
+        after, before = job.get("after"), job.get("before")
+        if after is None or before is None: continue
+        if fam != job.get("family"): site["reason"] = "other_family"; continue
+        if site["settings"] != before: site["reason"] = "different_setting"; continue
+        if not kws or not out["python_ok"]: site["reason"] = "nothing_to_rewrite" if not kws else "python_too_old"; continue
+        text = rewrite_text(len(kws), after)
+        if not text: site["reason"] = "empty_after"; continue
+        nodes = sorted(list(call.args) + list(call.keywords), key=lambda n: (n.lineno, n.col_offset))
+        local, ok = [], True
+        for i, k in enumerate(sorted(kws, key=lambda n: (n.lineno, n.col_offset))):
+            s, e = at(k.lineno, k.col_offset), at(k.end_lineno, k.end_col_offset)
+            if i == 0:
+                local.append((s, e, text.encode()))
+            else:
+                prev = nodes[nodes.index(k) - 1]
+                ps = at(prev.end_lineno, prev.end_col_offset)
+                if b"#" in src[ps:e]: ok = False; break
+                local.append((ps, e, b""))
+        if not ok: site["reason"] = "comment_in_span"; continue
+        site["rewrite"] = True
+        edits.extend(local)
+    if not edits: continue
+    new = src
+    for s, e, rep in sorted(edits, key=lambda x: x[0], reverse=True):
+        new = new[:s] + rep + new[e:]
+    try:
+        tree2 = ast.parse(new)
+    except Exception:
+        entry["rewrite_error"] = "does_not_parse"; continue
+    a, b = calls_of(tree, names), calls_of(tree2, litellm_names(tree2))
+    rewritten = [s["rewrite"] for s in entry["sites"]]
+    good = len(a) == len(b) and all(shape(x[0]) == shape(y[0]) and x[1] == y[1] for x, y in zip(a, b))
+    good = good and all((settings_of(y[0]) == job["after"]) if r else (settings_of(y[0]) == settings_of(x[0])) for x, y, r in zip(a, b, rewritten))
+    if not good: entry["rewrite_error"] = "check_failed"; continue
+    entry["after_text"] = new.decode("utf-8")
+    entry["before_text"] = src.decode("utf-8")
+
+print(json.dumps(out))
+`;

@@ -10,13 +10,13 @@
  * 4. Writes a before/after table, au-fix.patch (a template-based suggestion; never applied) and au-proof.json
  *    (a Verified Fix record built from an allowlist: exact versions, suite version, counts — no secret, path or name).
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, type Dirent } from "node:fs";
 import { homedir, hostname, platform as osPlatform, tmpdir, userInfo, arch as osArch } from "node:os";
-import { join, relative, sep } from "node:path";
-import { HARNESS_PY } from "./autotune-harness.js";
+import { dirname, join, relative, sep } from "node:path";
+import { HARNESS_PY, SITES_PY } from "./autotune-harness.js";
 
 // ── the suite ───────────────────────────────────────────────────────────────────────────────────────────────────────
 export const SUITE_ID = "litellm-retry";
@@ -244,92 +244,64 @@ export async function measure(python: string, candidates: Candidate[], opts: { w
   }
 }
 
-// ── finding the current settings in the project ─────────────────────────────────────────────────────────────────────
-export interface Occurrence { key: "num_retries" | "max_retries" | "retry_strategy"; value: number | string; start: number; end: number; line: number }
-export interface Site { file: string; callee: string; family: Family | "async" | "unknown"; callStart: number; line: number; occurrences: Occurrence[]; settings: Settings }
+// ── finding the current settings in the project (0.8.2: Python's own ast; symlinks are never followed) ────────────
+export type SiteFamily = "completion" | "router" | "async" | "global";
+export interface Site { file: string; line: number; callee: string; family: SiteFamily; settings: Settings | null; rewrite: boolean; reason: string | null }
+export interface Rewrite { file: string; before: string; after: string; sites: number }
+export interface Scan { ok: boolean; sites: Site[]; rewrites: Rewrite[]; unreadable: number; pythonTooOld: boolean }
 const SKIP_DIRS = new Set([".git", "node_modules", ".venv", "venv", "env", ".env", "__pycache__", "site-packages", "dist", "build", ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache", "au-autotune"]);
 
+/** .py files under root, as forward-slash paths relative to root's real path. Symbolic links — to files or folders,
+ *  inside or outside the project — are skipped, and every file's real path must lie under the root's real path. */
 export function pythonFiles(root: string, limit = 3000): string[] {
+  let base: string;
+  try { base = realpathSync(root); } catch { return []; }
   const out: string[] = [];
-  const walk = (dir: string, depth: number) => {
+  const walk = (dir: string, rel: string, depth: number) => {
     if (depth > 8 || out.length >= limit) return;
-    let entries: string[]; try { entries = readdirSync(dir); } catch { return; }
-    for (const name of entries.sort()) {
+    let entries: Dirent[]; try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const d of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
       if (out.length >= limit) return;
-      const full = join(dir, name);
-      let st; try { st = statSync(full); } catch { continue; }
-      if (st.isDirectory()) { if (!SKIP_DIRS.has(name) && !name.startsWith(".")) walk(full, depth + 1); }
-      else if (name.endsWith(".py") && st.size <= 1_000_000) out.push(full);
+      if (d.isSymbolicLink()) continue;
+      const full = join(dir, d.name), r = rel ? `${rel}/${d.name}` : d.name;
+      if (d.isDirectory()) { if (!SKIP_DIRS.has(d.name) && !d.name.startsWith(".")) walk(full, r, depth + 1); continue; }
+      if (!d.isFile() || !d.name.endsWith(".py")) continue;
+      try {
+        const st = lstatSync(full); if (!st.isFile() || st.size > 1_000_000) continue;
+        const real = realpathSync(full); if (real !== base && !real.startsWith(base + sep)) continue;
+      } catch { continue; }
+      out.push(r);
     }
   };
-  walk(root, 0);
+  walk(base, "", 0);
   return out;
 }
 
-/** Python-aware scan: skips comments and string literals, tracks which call each keyword argument belongs to. */
-export function scanPython(text: string): Array<Occurrence & { callee: string | null; callStart: number; global: boolean }> {
-  const out: Array<Occurrence & { callee: string | null; callStart: number; global: boolean }> = [];
-  const stack: Array<{ callee: string | null; start: number }> = [];
-  const lineAt = (i: number) => { let n = 1; for (let k = 0; k < i; k++) if (text.charCodeAt(k) === 10) n++; return n; };
-  let i = 0;
-  while (i < text.length) {
-    const c = text[i]!;
-    if (c === "#") { while (i < text.length && text[i] !== "\n") i++; continue; }
-    if (c === "'" || c === '"') {
-      const triple = text.startsWith(c.repeat(3), i), q = triple ? c.repeat(3) : c;
-      i += q.length;
-      while (i < text.length && !text.startsWith(q, i)) { if (text[i] === "\\") i++; else if (!triple && text[i] === "\n") break; i++; }
-      i += q.length; continue;
+export async function scanProject(python: string, root: string, job: { family?: Family; before?: Settings; after?: Settings } = {}): Promise<Scan> {
+  let base: string; try { base = realpathSync(root); } catch { return { ok: false, sites: [], rewrites: [], unreadable: 0, pythonTooOld: false }; }
+  const files = pythonFiles(base);
+  if (!files.length) return { ok: true, sites: [], rewrites: [], unreadable: 0, pythonTooOld: false };
+  const raw = await runSnippet(python, SITES_PY, JSON.stringify({ root: base, files, family: job.family ?? null, before: job.before ?? null, after: job.after ?? null }));
+  let data: { python_ok?: boolean; files?: Array<Record<string, unknown>> };
+  try { data = JSON.parse(raw) as typeof data; } catch { return { ok: false, sites: [], rewrites: [], unreadable: 0, pythonTooOld: false }; }
+  const sites: Site[] = [], rewrites: Rewrite[] = [];
+  let unreadable = 0;
+  for (const f of data.files ?? []) {
+    const file = String(f.file);
+    if (!files.includes(file)) continue;
+    if (f.error) { unreadable++; continue; }
+    for (const g of (f.globals ?? []) as Array<Record<string, unknown>>) {
+      const settings = g.key === "retry_strategy" ? (typeof g.value === "string" && RETRY_STRATEGIES.has(g.value) ? { retry_strategy: g.value as Settings["retry_strategy"] } : null) : Number.isInteger(g.value) ? { [String(g.key)]: g.value as number } as Settings : null;
+      sites.push({ file, line: Number(g.line), callee: "litellm", family: "global", settings, rewrite: false, reason: "process_wide" });
     }
-    if (c === "(" || c === "[" || c === "{") {
-      let j = i - 1; while (j >= 0 && /\s/.test(text[j]!)) j--;
-      const m = c === "(" ? /([A-Za-z_][A-Za-z0-9_]*(?:\s*\.\s*[A-Za-z_][A-Za-z0-9_]*)*)$/.exec(text.slice(Math.max(0, j - 200), j + 1)) : null;
-      stack.push({ callee: m ? m[1]!.replace(/\s+/g, "") : null, start: i }); i++; continue;
+    for (const s of (f.sites ?? []) as Array<Record<string, unknown>>) {
+      const settings = s.settings === null ? null : settingsFrom(s.settings);
+      sites.push({ file, line: Number(s.line), callee: String(s.callee), family: s.family as SiteFamily, settings, rewrite: s.rewrite === true, reason: typeof s.reason === "string" ? s.reason : null });
     }
-    if (c === ")" || c === "]" || c === "}") { stack.pop(); i++; continue; }
-    const m = /^(num_retries|max_retries|retry_strategy)\s*=(?!=)\s*(\d{1,3}|"(?:constant_retry|exponential_backoff_retry)"|'(?:constant_retry|exponential_backoff_retry)')/.exec(text.slice(i, i + 80));
-    if (m && !/[A-Za-z0-9_]/.test(text[i - 1] ?? "")) {
-      const before = text.slice(Math.max(0, i - 8), i);
-      const isGlobal = stack.length === 0 && /litellm\.\s*$/.test(before);
-      const top = stack[stack.length - 1];
-      if (isGlobal || (top && top.callee)) {
-        const start = isGlobal ? i - (before.length - before.search(/litellm\.\s*$/)) : i;
-        const value = /^\d/.test(m[2]!) ? Number(m[2]) : m[2]!.slice(1, -1);
-        out.push({ key: m[1] as Occurrence["key"], value, start, end: i + m[0].length, line: lineAt(i), callee: isGlobal ? null : top!.callee, callStart: isGlobal ? start : top!.start, global: isGlobal });
-      }
-      i += m[0].length; continue;
-    }
-    if (/[A-Za-z_]/.test(c)) { while (i < text.length && /[A-Za-z0-9_]/.test(text[i]!)) i++; continue; }
-    i++;
+    if (typeof f.after_text === "string" && typeof f.before_text === "string") rewrites.push({ file, before: f.before_text, after: f.after_text, sites: ((f.sites ?? []) as Array<Record<string, unknown>>).filter((s) => s.rewrite === true).length });
+    else if (f.rewrite_error) for (const s of sites) if (s.file === file && s.rewrite) { s.rewrite = false; s.reason = `rewrite_${String(f.rewrite_error)}`; }
   }
-  return out;
-}
-
-export function familyOf(callee: string | null, global: boolean): Site["family"] {
-  if (global) return "global";
-  const last = (callee ?? "").split(".").pop() ?? "";
-  if (last === "Router") return "router";
-  if (last === "acompletion") return "async";
-  if (last === "completion" && (callee === "completion" || callee === "litellm.completion")) return "completion";
-  return "unknown";
-}
-
-export function findSites(root: string): Site[] {
-  const sites: Site[] = [];
-  for (const file of pythonFiles(root)) {
-    let text: string; try { text = readFileSync(file, "utf8"); } catch { continue; }
-    if (!text.includes("litellm")) continue;
-    const groups = new Map<number, Site>();
-    for (const o of scanPython(text)) {
-      const family = familyOf(o.callee, o.global);
-      const site = groups.get(o.callStart) ?? { file: relative(root, file).split(sep).join("/"), callee: o.global ? "litellm" : o.callee!, family, callStart: o.callStart, line: o.line, occurrences: [], settings: {} };
-      groups.set(o.callStart, site);
-      site.occurrences.push({ key: o.key, value: o.value, start: o.start, end: o.end, line: o.line });
-      if (o.key === "retry_strategy") site.settings.retry_strategy = o.value as Settings["retry_strategy"]; else site.settings[o.key] = Number(o.value);
-    }
-    sites.push(...groups.values());
-  }
-  return sites;
+  return { ok: true, sites, rewrites, unreadable, pythonTooOld: data.python_ok === false };
 }
 
 /** "num_retries=2" / "max_retries=2, retry_strategy=exponential_backoff_retry" -> Settings (allowlisted keys and values only). */
@@ -344,108 +316,76 @@ export function parseSettings(text: string): Settings | null {
   return s;
 }
 
-// ── the patch ───────────────────────────────────────────────────────────────────────────────────────────────────────
-const kwargText = (s: Settings) => [s.num_retries !== undefined ? `num_retries=${s.num_retries}` : "", s.max_retries !== undefined ? `max_retries=${s.max_retries}` : "", s.retry_strategy ? `retry_strategy="${s.retry_strategy}"` : ""].filter(Boolean).join(", ");
-
-/** New text for one call site: the retry keyword arguments are replaced by the recommended ones, nothing else moves. */
-export function rewriteSite(text: string, site: Site, after: Settings): string {
-  const occ = [...site.occurrences].sort((a, b) => a.start - b.start);
-  if (site.family === "global") {
-    const o = occ[0]!, lineStart = text.lastIndexOf("\n", o.start) + 1, lineEnd = text.indexOf("\n", o.end) === -1 ? text.length : text.indexOf("\n", o.end);
-    const indent = /^\s*/.exec(text.slice(lineStart, lineEnd))![0];
-    const note = `${indent}# ${text.slice(lineStart, lineEnd).trim()}  # AU autotune: removed; LiteLLM clears this after the first failure (au-proof.json)`;
-    return text.slice(0, lineStart) + note + text.slice(lineEnd);
-  }
-  const replacement = kwargText(after);
-  let out = text;
-  for (let k = occ.length - 1; k >= 0; k--) {
-    const o = occ[k]!;
-    if (k === 0) { out = out.slice(0, o.start) + replacement + out.slice(o.end); continue; }
-    // remove the keyword argument with one separator: ", key=value" or "key=value, "
-    let from = o.start, to = o.end, back = o.start;
-    while (back > 0 && /[ \t]/.test(out[back - 1]!)) back--;
-    if (out[back - 1] === ",") from = back - 1;
-    else { let fwd = o.end; while (/[ \t]/.test(out[fwd] ?? "")) fwd++; if (out[fwd] === ",") { to = fwd + 1; while (/[ \t]/.test(out[to] ?? "")) to++; } }
-    out = out.slice(0, from) + out.slice(to);
-    // a keyword argument that stood alone on its line takes the line with it
-    const lineStart = out.lastIndexOf("\n", from - 1) + 1, lineEnd = out.indexOf("\n", from);
-    if (lineEnd !== -1 && out.slice(lineStart, lineEnd).trim() === "") out = out.slice(0, lineStart) + out.slice(lineEnd + 1);
-  }
-  return out;
+// ── the patch (0.8.2: end-of-file, missing final newline and CRLF handled; checked with git apply / patch) ────────
+const NO_EOL = "\u0000no-eol";
+function linesOf(text: string): string[] {
+  if (text === "") return [];
+  const eol = text.endsWith("\n"), lines = (eol ? text.slice(0, -1) : text).split("\n");
+  if (!eol) lines[lines.length - 1] += NO_EOL;          // so "x" and "x\n" never compare equal
+  return lines;
 }
-
-export interface Hunk { oldStart: number; ops: Array<[" " | "-" | "+", string]> }
-/** One hunk per changed region: common leading/trailing lines are trimmed, the middle is diffed line by line (LCS). */
-export function hunkBetween(before: string, after: string): Hunk | null {
-  const a = before.split("\n"), b = after.split("\n");
+type Op = [" " | "-" | "+", string];
+function diffOps(a: string[], b: string[]): Op[] {
   let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
-  if (p === a.length && p === b.length) return null;
   let q = 0; while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
   const x = a.slice(p, a.length - q), y = b.slice(p, b.length - q);
   const L: number[][] = Array.from({ length: x.length + 1 }, () => new Array<number>(y.length + 1).fill(0));
   for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) L[i]![j] = x[i] === y[j] ? L[i + 1]![j + 1]! + 1 : Math.max(L[i + 1]![j]!, L[i]![j + 1]!);
-  const ops: Hunk["ops"] = []; let i = 0, j = 0;
+  const mid: Op[] = []; let i = 0, j = 0;
   while (i < x.length || j < y.length) {
-    if (i < x.length && j < y.length && x[i] === y[j]) { ops.push([" ", x[i]!]); i++; j++; }
-    else if (i < x.length && (j === y.length || L[i + 1]![j]! >= L[i]![j + 1]!)) { ops.push(["-", x[i]!]); i++; }
-    else { ops.push(["+", y[j]!]); j++; }
+    if (i < x.length && j < y.length && x[i] === y[j]) { mid.push([" ", x[i]!]); i++; j++; }
+    else if (i < x.length && (j === y.length || L[i + 1]![j]! >= L[i]![j + 1]!)) { mid.push(["-", x[i]!]); i++; }
+    else { mid.push(["+", y[j]!]); j++; }
   }
-  return { oldStart: p, ops };
+  return [...a.slice(0, p).map((l): Op => [" ", l]), ...mid, ...a.slice(a.length - q).map((l): Op => [" ", l])];
 }
-export function unifiedDiff(file: string, original: string, hunks: Hunk[], context = 3): string {
-  const lines = original.split("\n"), parts: string[] = [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`];
-  let delta = 0;
-  for (const h of [...hunks].sort((x, y) => x.oldStart - y.oldStart)) {
-    const oldLen = h.ops.filter((o) => o[0] !== "+").length, newLen = h.ops.filter((o) => o[0] !== "-").length;
-    const from = Math.max(0, h.oldStart - context), to = Math.min(lines.length, h.oldStart + oldLen + context);
-    const pre = lines.slice(from, h.oldStart), post = lines.slice(h.oldStart + oldLen, to);
-    parts.push(`@@ -${from + 1},${pre.length + oldLen + post.length} +${from + 1 + delta},${pre.length + newLen + post.length} @@`, ...pre.map((l) => ` ${l}`), ...h.ops.map(([op, l]) => `${op}${l}`), ...post.map((l) => ` ${l}`));
-    delta += newLen - oldLen;
-  }
-  return parts.join("\n") + "\n";
-}
-/** Changes per file. Sites closer than 7 lines are rewritten together so their hunks cannot overlap. */
-export function buildPatch(root: string, sites: Site[], after: Settings): { patch: string; files: Array<{ file: string; before: string; after: string }>; sites: number } {
-  const byFile = new Map<string, Site[]>();
-  for (const s of sites) byFile.set(s.file, [...(byFile.get(s.file) ?? []), s]);
-  const files: Array<{ file: string; before: string; after: string }> = [], chunks: string[] = [];
-  let count = 0;
-  for (const [file, list] of [...byFile.entries()].sort()) {
-    const original = readFileSync(join(root, ...file.split("/")), "utf8");
-    const ordered = [...list].sort((x, y) => x.callStart - y.callStart), groups: Site[][] = [];
-    for (const s of ordered) { const g = groups[groups.length - 1]; if (g && s.line - g[g.length - 1]!.occurrences.at(-1)!.line < 7) g.push(s); else groups.push([s]); }
-    const hunks: Hunk[] = [];
-    let whole = original;
-    for (const g of [...groups].reverse()) {
-      let text = original;
-      for (const s of [...g].reverse()) text = rewriteSite(text, s, after);
-      const h = hunkBetween(original, text); if (h) hunks.push(h);
-      for (const s of [...g].reverse()) whole = rewriteSite(whole, s, after);
-      count += g.length;
+/** A git-compatible unified diff of one file (paths relative to the project folder). */
+export function unifiedDiff(file: string, before: string, after: string, context = 3): string {
+  const ops = diffOps(linesOf(before), linesOf(after));
+  const changed = ops.map((o, k) => (o[0] === " " ? -1 : k)).filter((k) => k >= 0);
+  if (!changed.length) return "";
+  const groups: Array<[number, number]> = [];
+  for (const k of changed) { const g = groups[groups.length - 1]; if (g && k - g[1] <= 2 * context + 1) g[1] = k; else groups.push([k, k]); }
+  const out = [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`];
+  const oldBefore = (k: number) => ops.slice(0, k).filter((o) => o[0] !== "+").length, newBefore = (k: number) => ops.slice(0, k).filter((o) => o[0] !== "-").length;
+  for (const [s, e] of groups) {
+    const from = Math.max(0, s - context), to = Math.min(ops.length, e + context + 1), part = ops.slice(from, to);
+    const oldCount = part.filter((o) => o[0] !== "+").length, newCount = part.filter((o) => o[0] !== "-").length;
+    const oldStart = oldCount ? oldBefore(from) + 1 : oldBefore(from), newStart = newCount ? newBefore(from) + 1 : newBefore(from);
+    out.push(`@@ -${oldStart},${oldCount} +${newStart},${newCount} @@`);
+    for (const [op, line] of part) {
+      out.push(`${op}${line.endsWith(NO_EOL) ? line.slice(0, -NO_EOL.length) : line}`);
+      if (line.endsWith(NO_EOL)) out.push("\\ No newline at end of file");
     }
-    if (!hunks.length) continue;
-    files.push({ file, before: original, after: whole });
-    chunks.push(unifiedDiff(file, original, hunks));
   }
-  return { patch: chunks.join(""), files, sites: count };
+  return out.join("\n") + "\n";
 }
-/** Applies a patch produced by unifiedDiff to the original text (used to check the patch before it is written). */
-export function applyUnified(original: string, diffForFile: string): string | null {
-  const lines = original.split("\n"), out: string[] = [];
-  let cursor = 0;
-  const body = diffForFile.split("\n");
-  for (let k = 0; k < body.length; k++) {
-    const m = /^@@ -(\d+),(\d+) \+\d+,\d+ @@$/.exec(body[k]!); if (!m) continue;
-    const start = Number(m[1]) - 1; out.push(...lines.slice(cursor, start)); cursor = start;
-    for (k++; k < body.length && !body[k]!.startsWith("@@") && !body[k]!.startsWith("diff --git"); k++) {
-      const l = body[k]!; if (l === "" && k === body.length - 1) break;
-      if (l.startsWith(" ") || l.startsWith("-")) { if (lines[cursor] !== l.slice(1)) return null; cursor++; if (l.startsWith(" ")) out.push(l.slice(1)); }
-      else if (l.startsWith("+")) out.push(l.slice(1));
-    }
-    k--;
-  }
-  out.push(...lines.slice(cursor));
-  return out.join("\n");
+export const buildPatch = (rewrites: Rewrite[]) => rewrites.map((r) => unifiedDiff(r.file, r.before, r.after)).join("");
+
+const has = (cmd: string) => spawnSync(cmd, ["--version"], { stdio: "ignore", timeout: 10_000 }).status === 0;
+/** Applies the patch to a copy of the original files with the real tool (git apply, else patch) and compares the
+ *  result with the intended text byte for byte. Never touches the project. */
+export function checkPatch(rewrites: Rewrite[], patch: string): { applies: boolean; checked_with: "git" | "patch" | null } {
+  const tool = has("git") ? "git" : has("patch") ? "patch" : null;
+  if (!tool || !patch) return { applies: false, checked_with: tool };
+  const work = mkdtempSync(join(tmpdir(), "au-patch-")), tree = join(work, "tree"), file = join(work, "au-fix.patch");
+  try {
+    for (const r of rewrites) { const p = join(tree, ...r.file.split("/")); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, r.before); }
+    writeFileSync(file, patch);
+    const run = (cmd: string, args: string[]) => spawnSync(cmd, args, { cwd: tree, stdio: "ignore", timeout: 30_000, env: { PATH: process.env.PATH ?? "", HOME: work, GIT_CONFIG_NOSYSTEM: "1" } }).status === 0;
+    const ok = tool === "git"
+      ? run("git", ["init", "-q"]) && run("git", ["-c", "core.autocrlf=false", "apply", "--check", file]) && run("git", ["-c", "core.autocrlf=false", "apply", file])
+      : run("patch", ["-p1", "--dry-run", "-s", "-i", file]) && run("patch", ["-p1", "-s", "-i", file]);
+    const same = ok && rewrites.every((r) => readFileSync(join(tree, ...r.file.split("/")), "utf8") === r.after);
+    return { applies: same, checked_with: tool };
+  } finally { rmSync(work, { recursive: true, force: true }); }
+}
+/** How to apply from the project folder. Inside a larger git repository `git apply` run from a subfolder skips the
+ *  files silently, so the instruction names --directory (or patch -p1). */
+export function applyInstruction(root: string, patchPath: string): string {
+  const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd: root, encoding: "utf8", timeout: 10_000 });
+  const p = prefix.status === 0 ? prefix.stdout.trim().replace(/\/$/, "") : "";
+  return p ? `patch -p1 < ${patchPath}   (or, from the repository top: git apply --directory=${p} ${p}/${patchPath})` : `git apply ${patchPath}   (check first: git apply --check ${patchPath})`;
 }
 
 // ── before / after ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -561,14 +501,10 @@ export interface AutotuneOptions { root: string; python?: string; current?: stri
 export interface AutotuneResult {
   ok: boolean; message: string; python_label: string | null; env: Env | null; outboundBlocked: number;
   sites: Site[]; before: Measured | null; after: Measured | null; ranked: Measured[]; measured: Measured[]; rows: Row[];
-  change: "patch" | "no_change" | "manual"; patch: string | null; patchCheck: { files: number; sites: number; applies: boolean; parses: boolean } | null;
-  proof: Record<string, unknown> | null; files: string[]; findings: string[];
+  change: "patch" | "no_change" | "manual"; patch: string | null; patchCheck: { files: number; sites: number; applies: boolean; parses: boolean; checked_with: "git" | "patch" | null } | null;
+  proof: Record<string, unknown> | null; files: string[]; findings: string[]; instruction: string | null;
 }
 
-async function parsesInPython(python: string, sources: string[]): Promise<boolean> {
-  const out = await runSnippet(python, "import ast, json, sys\nfor text in json.loads(sys.stdin.read()):\n    ast.parse(text)\nprint('ok')\n", JSON.stringify(sources));
-  return out.trim() === "ok";
-}
 function runSnippet(python: string, code: string, input: string): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), "au-autotune-")), script = join(dir, "au_check.py");
   writeFileSync(script, code);
@@ -602,26 +538,9 @@ export function findings(measured: Measured[], before: Measured | null): string[
 }
 
 export async function autotune(opts: AutotuneOptions): Promise<AutotuneResult> {
-  const result: AutotuneResult = { ok: false, message: "", python_label: null, env: null, outboundBlocked: 0, sites: [], before: null, after: null, ranked: [], measured: [], rows: [], change: "no_change", patch: null, patchCheck: null, proof: null, files: [], findings: [] };
-  // 1. what the project uses now
-  const sites = findSites(opts.root);
-  result.sites = sites;
-  let family: Family = opts.family ?? "completion", beforeSettings: Settings = {}, source: "detected" | "given" | "default" = "default";
-  if (opts.current !== undefined) {
-    const parsed = parseSettings(opts.current);
-    if (!parsed) { result.message = `--current: use settings like "num_retries=2" or "max_retries=2, retry_strategy=exponential_backoff_retry" (got something else).`; return result; }
-    beforeSettings = parsed; source = "given";
-  } else {
-    const count = (f: Family) => sites.filter((s) => s.family === f).length;
-    if (!opts.family) family = count("router") > count("completion") ? "router" : count("global") && !count("completion") && !count("router") ? "global" : "completion";
-    const pool = sites.filter((s) => s.family === family);
-    if (pool.length) {
-      const tally = new Map<string, { settings: Settings; n: number }>();
-      for (const s of pool) { const k = canonical(s.settings); tally.set(k, { settings: s.settings, n: (tally.get(k)?.n ?? 0) + 1 }); }
-      beforeSettings = [...tally.values()].sort((a, b) => b.n - a.n)[0]!.settings; source = "detected";
-    }
-  }
-  // 2. Python with litellm
+  const result: AutotuneResult = { ok: false, message: "", python_label: null, env: null, outboundBlocked: 0, sites: [], before: null, after: null, ranked: [], measured: [], rows: [], change: "no_change", patch: null, patchCheck: null, proof: null, files: [], findings: [], instruction: null };
+  if (opts.current !== undefined && !parseSettings(opts.current)) { result.message = `--current: use settings like "num_retries=2" or "max_retries=2, retry_strategy=exponential_backoff_retry" (got something else).`; return result; }
+  // 1. Python with litellm (the same interpreter reads the project with its own ast)
   let env: Env | null = null, python: string | null = null;
   for (const c of pythonCandidates(opts.root, opts.python)) {
     const probe = await runHarness(c.cmd, { base: "http://127.0.0.1:9", runs: [] }, 60_000);
@@ -632,6 +551,22 @@ export async function autotune(opts: AutotuneOptions): Promise<AutotuneResult> {
   }
   if (!python || !env) { result.message = result.message || "No Python with litellm found (tried the project's .venv / venv, the active virtualenv and python on PATH). Pass --python <path>."; return result; }
   result.env = env;
+  // 2. what the project uses now: only calls whose retry settings are literals count
+  const scan = await scanProject(python, opts.root);
+  if (!scan.ok) { result.message = "Could not read the project's Python files."; return result; }
+  result.sites = scan.sites;
+  const explicit = (f: SiteFamily) => scan.sites.filter((s) => s.family === f && s.settings && Object.keys(s.settings).length > 0);
+  let family: Family = opts.family ?? "completion", beforeSettings: Settings = {}, source: "detected" | "given" | "default" = "default";
+  if (opts.current !== undefined) { beforeSettings = parseSettings(opts.current)!; source = "given"; }
+  else {
+    if (!opts.family) family = explicit("router").length > explicit("completion").length ? "router" : !explicit("completion").length && !explicit("router").length && explicit("global").length ? "global" : "completion";
+    const pool = explicit(family);
+    if (pool.length) {
+      const tally = new Map<string, { settings: Settings; n: number }>();
+      for (const s of pool) { const k = canonical(s.settings); tally.set(k, { settings: s.settings!, n: (tally.get(k)?.n ?? 0) + 1 }); }
+      beforeSettings = [...tally.values()].sort((a, b) => b.n - a.n)[0]!.settings; source = "detected";
+    }
+  }
   // 3. measure every candidate of the family, plus the current setting
   const tenacity = Boolean(env.packages.tenacity);
   const candidateFamily: Family = family === "global" ? "completion" : family;
@@ -643,30 +578,31 @@ export async function autotune(opts: AutotuneOptions): Promise<AutotuneResult> {
   if (run.fatal) { result.message = `The measurement stopped (${run.fatal}).${run.stderrTail ? " Last output from Python:\n" + run.stderrTail.split("\n").slice(-6).join("\n") : ""}`; return result; }
   const before = run.measured.find((m) => m.candidate.id === beforeCandidate.id)!;
   result.before = before; result.findings = findings(run.measured, before);
-  // 4. pick; for a global setting only "remove the line" is a change the patch can make
+  // 4. pick among settings a call's keyword arguments can express
   const ranked = rank(run.measured.filter((m) => m.candidate.family === candidateFamily));
   result.ranked = ranked;
-  // only what the patch can express may be selected; the other candidates stay in the table as measurements
-  const reachable = family === "global" ? ranked.filter((m) => Object.keys(m.candidate.settings).length === 0) : ranked.filter((m) => m.candidate.patchable);
-  const best = reachable[0] ?? null;
-  if (!best) { result.message = "No candidate passed every required rule in this environment. See the candidate table."; result.after = null; }
+  const best = ranked.filter((m) => m.candidate.patchable)[0] ?? null;
+  if (!best) { result.message = "No candidate passed every required rule in this environment. See the candidate table."; }
   else {
     result.after = best;
     result.rows = compare(before, best);
-    // the after setting was measured without a process-wide litellm.num_retries, so that line goes too
-    const affected = sites.filter((s) => s.family === family || (family === "completion" && s.family === "global"));
     if (best.candidate.id === before.candidate.id || !isImprovement(result.rows)) result.change = "no_change";
-    else if (affected.length) {
-      const built = buildPatch(opts.root, affected, best.candidate.settings);
-      const applies = built.files.every((f) => applyUnified(f.before, built.patch.split(/(?=^diff --git )/m).find((chunk) => chunk.startsWith(`diff --git a/${f.file} `)) ?? "") === f.after);
-      const parses = built.files.length ? await parsesInPython(python, built.files.map((f) => f.after)) : false;
-      result.patch = built.patch; result.patchCheck = { files: built.files.length, sites: built.sites, applies, parses };
-      result.change = applies && parses ? "patch" : "manual";
-    } else result.change = "manual";
+    else if (family === "global") result.change = "manual";   // a process-wide setting is never rewritten
+    else {
+      // 5. rewrite only calls whose literal settings are exactly the measured ones, then check with git apply / patch
+      const rescan = await scanProject(python, opts.root, { family, before: beforeSettings, after: best.candidate.settings });
+      result.sites = rescan.sites;
+      const patch = buildPatch(rescan.rewrites);
+      if (patch) {
+        const check = checkPatch(rescan.rewrites, patch);
+        result.patch = patch;
+        result.patchCheck = { files: rescan.rewrites.length, sites: rescan.rewrites.reduce((a, r) => a + r.sites, 0), applies: check.applies, parses: true, checked_with: check.checked_with };
+        result.change = check.applies && check.checked_with ? "patch" : "manual";
+      } else result.change = "manual";
+    }
   }
-  // 5. the proof
-  const proof = buildProof({ env, before, after: result.after, source, change: result.change, rows: result.rows, measured: run.measured, outboundBlocked: run.outboundBlocked, patchCheck: result.patchCheck });
-  // 0.8.1: the generator holds itself to the verifier's rules, so a written fix record is always verifiable
+  // 6. the proof; the generator holds itself to the verifier's rules
+  const proof = buildProof({ env, before, after: result.after, source, change: result.change, rows: result.rows, measured: run.measured, outboundBlocked: run.outboundBlocked, patchCheck: result.change === "patch" ? result.patchCheck : null });
   if (result.after) {
     const own = proofProblems(proof);
     if (own.length) { result.message = `au-proof.json was not written: it does not pass its own checks (${own.slice(0, 3).join("; ")}).`; return result; }
@@ -674,13 +610,15 @@ export async function autotune(opts: AutotuneOptions): Promise<AutotuneResult> {
   const problems = privacyProblems(proof, forbiddenValues(opts.root));
   if (problems.length) { result.message = `au-proof.json was not written: ${problems.join("; ")}.`; return result; }
   result.proof = proof;
-  // 6. files
+  // 7. files
   if (opts.write !== false) {
     const out = opts.out ?? join(opts.root, "au-autotune");
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, "au-proof.json"), `${JSON.stringify(proof, null, 2)}\n`); result.files.push(join(out, "au-proof.json"));
-    if (result.patch && result.change === "patch") { writeFileSync(join(out, "au-fix.patch"), result.patch); result.files.push(join(out, "au-fix.patch")); }
-    else rmSync(join(out, "au-fix.patch"), { force: true });
+    if (result.patch && result.change === "patch") {
+      writeFileSync(join(out, "au-fix.patch"), result.patch); result.files.push(join(out, "au-fix.patch"));
+      result.instruction = applyInstruction(opts.root, relative(opts.root, join(out, "au-fix.patch")).split(sep).join("/") || "au-fix.patch");
+    } else rmSync(join(out, "au-fix.patch"), { force: true });
     writeFileSync(join(out, "au-report.md"), renderReport(result, "md")); result.files.push(join(out, "au-report.md"));
   }
   result.ok = true;
@@ -701,7 +639,7 @@ export function buildProof(i: ProofInput): Record<string, unknown> & { proof_sha
     candidates: i.measured.map((m) => ({ id: m.candidate.id, passes: m.passes, requests_until_error: persistRequests(m), failed_rules: m.failed_rules })),
     billing: { measured: false, note: BILLING_NOTE },
     network: { mock: "127.0.0.1", outbound_blocked: i.outboundBlocked },
-    patch: i.patchCheck ? { files: i.patchCheck.files, sites: i.patchCheck.sites, applies: i.patchCheck.applies, parses: i.patchCheck.parses } : null,
+    patch: i.patchCheck ? { files: i.patchCheck.files, sites: i.patchCheck.sites, applies: i.patchCheck.applies, parses: i.patchCheck.parses, checked_with: i.patchCheck.checked_with } : null,
     privacy: { allowlist: "au-proof/1", layers: 3 },
   });
 }
@@ -709,6 +647,15 @@ export let TOOL_VERSION = "0.0.0";
 export const setToolVersion = (v: string) => { TOOL_VERSION = cleanVersion(v) ?? "0.0.0"; };
 
 // ── the report ──────────────────────────────────────────────────────────────────────────────────────────────────────
+const kwargText = (s: Settings) => [s.num_retries !== undefined ? `num_retries=${s.num_retries}` : "", s.max_retries !== undefined ? `max_retries=${s.max_retries}` : "", s.retry_strategy ? `retry_strategy="${s.retry_strategy}"` : ""].filter(Boolean).join(", ");
+const SITE_REASON: Record<string, string> = {
+  process_wide: "process-wide setting: not rewritten (change it by hand; it applies to every call, measured or not)",
+  dynamic: "computed retry value: not rewritten", kwargs: "*args / **kwargs in the call: not rewritten", async: "acompletion: not measured by this suite",
+  other_family: "other kind of call: not measured in this run", different_setting: "different setting from the measured one: left as it is",
+  comment_in_span: "a comment sits between the arguments: not rewritten", python_too_old: "Python older than 3.9: not rewritten",
+  nothing_to_rewrite: "no retry keyword to replace", empty_after: "the selected setting has no keyword to write",
+  rewrite_does_not_parse: "rewrite did not parse: not rewritten", rewrite_check_failed: "rewrite changed more than the retry keywords: not rewritten",
+};
 const fmt = (n: number | null, unit: string) => (n === null ? "-" : unit.startsWith("ms") ? `${(n / 1000).toFixed(1)} s` : String(n));
 const METRIC_LABEL: Record<string, string> = {
   required_rules_failed: "required rules failed", "requests_until_error:persist_429": "requests until error, 429 every time", "requests_until_error:persist_503": "requests until error, 503 every time",
@@ -722,7 +669,12 @@ export function renderReport(r: AutotuneResult, style: "text" | "md"): string {
     `Measured: litellm ${pk.litellm ?? "?"}, openai ${pk.openai ?? "?"}, httpx ${pk.httpx ?? "?"}, tenacity ${pk.tenacity ?? "not installed"}, Python ${r.env?.python ?? "?"} (${r.python_label ?? "?"}). Suite ${SUITE_ID}/${SUITE_VERSION}: ${SCENARIOS.length} scenarios against a mock server on 127.0.0.1; outbound connections refused: ${r.outboundBlocked}. No API key, no LLM call.`, "");
   if (r.sites.length) {
     L.push(md ? "## Retry settings found in the project" : "Retry settings found in the project:");
-    for (const s of r.sites.slice(0, 20)) L.push(`${md ? "- " : "  "}${s.file}:${s.line}  ${s.family === "global" ? "litellm." + kwargText(s.settings).replace(/, /g, "; litellm.") : `${s.callee}(${kwargText(s.settings)})`}${s.family === "async" ? "  (acompletion: not measured by this suite)" : s.family === "unknown" ? "  (not a LiteLLM call this suite measures)" : ""}`);
+    const shown = r.sites.filter((s) => s.family === "global" || s.rewrite || s.reason || (s.settings && Object.keys(s.settings).length));
+    for (const s of shown.slice(0, 30)) {
+      const what = s.family === "global" ? `litellm.${kwargText(s.settings ?? {}).replace(/, /g, "; litellm.") || "<retry setting>"}` : `${s.callee}(${s.settings ? kwargText(s.settings) : "<computed retry value>"})`;
+      L.push(`${md ? "- " : "  "}${s.file}:${s.line}  ${what}  — ${s.rewrite ? "in au-fix.patch" : SITE_REASON[s.reason ?? ""] ?? "not changed"}`);
+    }
+    if (shown.length > 30) L.push(`  ... ${shown.length - 30} more`);
     if (r.sites.length > 20) L.push(`  ... ${r.sites.length - 20} more`);
     L.push("");
   }
@@ -746,8 +698,8 @@ export function renderReport(r: AutotuneResult, style: "text" | "md"): string {
     L.push(`${md ? "- " : "  "}${m.passes ? "PASS" : "fail"}  ${m.candidate.id}  ${req}${m.passes ? "" : `  — ${m.failed_rules.length} rule${m.failed_rules.length === 1 ? "" : "s"} failed`}${r.after && m.candidate.id === r.after.candidate.id ? "  <- selected" : ""}`);
   }
   L.push("");
-  if (r.change === "patch" && r.patchCheck) L.push(`au-fix.patch: ${r.patchCheck.sites} call site(s) in ${r.patchCheck.files} file(s); checked that it applies and that the patched files parse. Nothing was changed in your project. Review it, then: git apply au-autotune/au-fix.patch`);
-  else if (r.change === "manual" && r.after) L.push(`No patch written: the settings could not be rewritten mechanically${r.patchCheck && !r.patchCheck.parses ? " (the patched file did not parse)" : ""}. Set ${kwargText(r.after.candidate.settings) || "the library defaults"} by hand where you call ${r.after.candidate.family === "router" ? "Router(...)" : "litellm.completion(...)"}.`);
+  if (r.change === "patch" && r.patchCheck) L.push(`au-fix.patch: ${r.patchCheck.sites} call site(s) in ${r.patchCheck.files} file(s), only calls whose literal settings are the measured "before"; applied with ${r.patchCheck.checked_with} to a copy and compared byte for byte, and every LiteLLM call re-parsed. Nothing was changed in your project. Review it, then: ${r.instruction ?? "git apply au-autotune/au-fix.patch"}`);
+  else if (r.change === "manual" && r.after) L.push(`No patch written${r.patchCheck && !r.patchCheck.checked_with ? " (neither git nor patch is available to check one)" : r.patchCheck && !r.patchCheck.applies ? " (the patch did not apply cleanly to a copy)" : ""}. Set ${kwargText(r.after.candidate.settings) || "the library defaults"} by hand where you call ${r.after.candidate.family === "router" ? "Router(...)" : "litellm.completion(...)"}${r.sites.some((s) => s.family === "global") ? ", and remove the process-wide litellm retry setting listed above" : ""}.`);
   else if (r.after) L.push(`No change needed: ${r.before?.candidate.id} is as good as the best candidate on every measured row.`);
   L.push("", `To check this result on another machine: npx -y agent-universe-mcp autotune --verify au-autotune/au-proof.json`);
   return L.join("\n") + "\n";
@@ -835,7 +787,8 @@ export function proofProblems(proof: Record<string, unknown>): string[] {
   }
   if (!["patch", "no_change", "manual"].includes(String(proof.change))) out.push("change is not patch, no_change or manual");
   const patch = proof.patch as Record<string, unknown> | null;
-  if (proof.change === "patch" && (!patch || patch.applies !== true || patch.parses !== true || !isInt(patch.sites, 1, 10_000))) out.push("change is patch but the patch check did not pass");
+  if (proof.change === "patch" && (!patch || patch.applies !== true || patch.parses !== true || !isInt(patch.sites, 1, 10_000) || (patch.checked_with !== "git" && patch.checked_with !== "patch"))) out.push("change is patch but the patch was not checked with git apply or patch");
+  if (proof.change !== "patch" && patch !== null) out.push("a patch check is recorded but change is not patch");
   return [...new Set(out)];
 }
 

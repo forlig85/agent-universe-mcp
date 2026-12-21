@@ -34,7 +34,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.8.1";
+const VERSION = "0.8.2";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";

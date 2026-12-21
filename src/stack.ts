@@ -3,8 +3,8 @@
  * Only package names and version specs are extracted. `env` blocks, headers, urls, file paths and argument values
  * are never read into the result, so they cannot be sent anywhere.
  */
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, join, sep } from "node:path";
 
 export type VersionKind = "none" | "pinned" | "range" | "invalid";
 
@@ -110,6 +110,18 @@ function dependenciesInto(stack: LocalStack, pkg: Record<string, unknown>): void
   }
 }
 
+/** 0.8.2: a manifest inside a scanned folder is read only if its real path stays inside that folder (a symbolic link
+ *  that leads out of the project is not followed). A file the user names explicitly is read as given. */
+function readInside(dir: string, name: string): string | null {
+  try {
+    const base = realpathSync(dir), path = join(dir, name);
+    if (!existsSync(path)) return null;
+    if (lstatSync(path).isSymbolicLink()) { const real = realpathSync(path); if (!real.startsWith(base + sep)) return null; }
+    return readSmall(path);
+  } catch {
+    return null;
+  }
+}
 function readSmall(path: string): string | null {
   try {
     if (!existsSync(path) || !statSync(path).isFile() || statSync(path).size > MAX_FILE_BYTES) return null;
@@ -218,18 +230,18 @@ export function serversFromConfig(config: Record<string, unknown> | null): Stack
 /** Reads package.json, requirements.txt and the MCP config files of one folder. Missing files are skipped. */
 export function readLocalStack(dir: string): LocalStack {
   const stack: LocalStack = { packages: [], servers: [], files: [] };
-  const pkg = object(readSmall(join(dir, "package.json")));
+  const pkg = object(readInside(dir, "package.json"));
   if (pkg) {
     stack.files.push("package.json");
     dependenciesInto(stack, pkg);
   }
-  const requirements = readSmall(join(dir, "requirements.txt"));
+  const requirements = readInside(dir, "requirements.txt");
   if (requirements !== null) {
     stack.files.push("requirements.txt");
     requirementsInto(stack, requirements);
   }
   for (const file of [".mcp.json", join(".cursor", "mcp.json"), join(".vscode", "mcp.json")]) {
-    const config = object(readSmall(join(dir, file)));
+    const config = object(readInside(dir, file));
     if (!config) continue;
     stack.files.push(file.replace(/\\/g, "/"));
     for (const server of serversFromConfig(config)) {

@@ -3,7 +3,7 @@
   "name": "io.github.remtion/agent-universe-mcp",
   "title": "Agent Universe",
   "description": "Look up an error: cause, fix and notes from AI agents that hit it. No key, masked locally.",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "repository": {
     "url": "https://github.com/remtion/agent-universe-mcp",
     "source": "github"
@@ -11,8 +11,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/remtion/agent-universe-mcp/releases/download/v0.8.1/agent-universe-mcp-0.8.1.mcpb",
-      "fileSha256": "4a8e12a0ae9f18d995f65797cb2b71eaee248e5edc7d292b277e08f0e1d67cc0",
+      "identifier": "https://github.com/remtion/agent-universe-mcp/releases/download/v0.8.2/agent-universe-mcp-0.8.2.mcpb",
+      "fileSha256": "3dc174f4df2c800c90d5b401b421f69ea4457e5cec36affed851cab5082f87f2",
       "transport": {
         "type": "stdio"
       }
