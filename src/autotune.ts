@@ -624,12 +624,13 @@ export async function autotune(opts: AutotuneOptions): Promise<AutotuneResult> {
   result.ok = true;
   return result;
 }
+export const SUITE_RECORD = () => ({ id: SUITE_ID, version: SUITE_VERSION, retry_after_s: RETRY_AFTER_S, scenarios: SCENARIOS.map((s) => ({ id: s.id, rule: s.rule, what: s.what })), selection: SELECTION_RULE });
 export interface ProofInput { env: Env | null; before: Measured; after: Measured | null; source: "detected" | "given" | "default"; change: AutotuneResult["change"]; rows: Row[]; measured: Measured[]; outboundBlocked: number; patchCheck: AutotuneResult["patchCheck"]; measuredOn?: string }
 export function buildProof(i: ProofInput): Record<string, unknown> & { proof_sha256: string } {
   return seal({
     schema: PROOF_SCHEMA, record: "fix", kind: "retry_autotune",
     tool: { name: "agent-universe-mcp", version: TOOL_VERSION },
-    suite: { id: SUITE_ID, version: SUITE_VERSION, retry_after_s: RETRY_AFTER_S, scenarios: SCENARIOS.map((s) => ({ id: s.id, rule: s.rule, what: s.what })), selection: SELECTION_RULE },
+    suite: SUITE_RECORD(),
     measured_on: i.measuredOn ?? new Date().toISOString().slice(0, 10),
     ...environmentOut(i.env),
     before: sideOut(i.before, i.source),
@@ -743,52 +744,98 @@ export function cellProblems(scenarioId: string, raw: unknown): string[] {
 }
 const asCell = (id: string, c: Record<string, unknown>): Cell => ({ scenario: id, outcome: String(c.outcome), error_class: (c.error_class as string | null) ?? null, status: (c.status as number | null) ?? null, requests: c.requests as number, wall_ms: c.wall_ms as number, passed: (c.passed as boolean | null) ?? null, early_after_retry_after: c.requests_before_retry_after as number, retry_count_headers: (c.retry_count_headers as string | null) ?? null });
 
-/** Everything a fix record must satisfy before --verify runs it. An empty list means: complete, sealed, possible. */
-export function proofProblems(proof: Record<string, unknown>): string[] {
+/** Everything a fix record must satisfy before --verify runs it. An empty list means: complete, sealed, possible.
+ *  0.8.3: never throws (a malformed record is a problem, not a crash), every object must have exactly its own keys,
+ *  constants must equal this tool's, and contradictions between fields are refused. */
+export function proofProblems(proof: unknown): string[] {
+  try { return proofProblemsInner(proof); } catch { return ["the record is malformed"]; }
+}
+const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const exactKeys = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
+const FIX_KEYS = ["schema", "record", "kind", "tool", "suite", "measured_on", "environment", "packages", "before", "after", "change", "comparison", "candidates", "billing", "network", "patch", "privacy", "proof_sha256"];
+const CANDIDATE_ID = /^(?:(?:completion|Router)\((?:defaults|(?:num_retries=\d{1,2}|max_retries=\d{1,2}|retry_strategy=(?:constant_retry|exponential_backoff_retry)|deployment\.max_retries=\d{1,2})(?:, (?:num_retries=\d{1,2}|max_retries=\d{1,2}|retry_strategy=(?:constant_retry|exponential_backoff_retry)|deployment\.max_retries=\d{1,2}))*)\)|litellm\.num_retries=\d{1,2})$/;
+const RULE_CODE = /^(?:(?:rule|untyped_error|not_run):[a-z0-9_]{2,20}|retry_after:persist_429)$/;
+function proofProblemsInner(input: unknown): string[] {
+  const proof = rec(input);
+  if (!proof) return ["not a JSON object"];
   const out: string[] = [];
-  const suite = proof.suite as Record<string, unknown> | undefined;
+  const suite = rec(proof.suite);
   if (proof.schema !== PROOF_SCHEMA || proof.record !== "fix" || proof.kind !== "retry_autotune") return [`not a ${PROOF_SCHEMA} retry_autotune fix record`];
   if (!suite || suite.id !== SUITE_ID) return [`not suite ${SUITE_ID}`];
   if (suite.version !== SUITE_VERSION) return [`suite version ${String(suite.version).slice(0, 8)}; this tool accepts version ${SUITE_VERSION} only (re-run autotune with agent-universe-mcp 0.8.1 or later)`];
+  if (!exactKeys(proof, FIX_KEYS)) out.push("the record's fields are not exactly those of a fix record");
   if (typeof proof.proof_sha256 !== "string" || proof.proof_sha256 !== sha256(canonical(Object.fromEntries(Object.entries(proof).filter(([k]) => k !== "proof_sha256"))))) out.push("proof_sha256 does not match the record (changed after it was sealed, or never sealed)");
-  if (typeof proof.measured_on !== "string" || !DATE_RE.test(proof.measured_on)) out.push("measured_on is not a date");
-  const env = proof.environment as Record<string, unknown> | undefined;
-  if (!env || (!OS_ALLOW.has(String(env.os)) && env.os !== "Other") || (!ARCH_ALLOW.has(String(env.arch)) && env.arch !== "Other") || typeof env.python !== "string" || !VERSION_RE.test(env.python)) out.push("environment is missing or outside the allowlist");
-  const pk = Array.isArray(proof.packages) ? (proof.packages as Array<Record<string, unknown>>) : [];
+  // constants of this suite and tool
+  if (canonical(suite) !== canonical(SUITE_RECORD())) out.push("suite description differs from suite version " + SUITE_VERSION);
+  const tool = rec(proof.tool);
+  if (!tool || !exactKeys(tool, ["name", "version"]) || tool.name !== "agent-universe-mcp" || typeof tool.version !== "string" || !VERSION_RE.test(tool.version)) out.push("tool is not agent-universe-mcp with a version");
+  if (canonical(proof.billing) !== canonical({ measured: false, note: BILLING_NOTE })) out.push("billing differs from this tool's (request counts are never billed cost)");
+  if (canonical(proof.privacy) !== canonical({ allowlist: "au-proof/1", layers: 3 })) out.push("privacy block differs from this tool's");
+  const net = rec(proof.network);
+  if (!net || !exactKeys(net, ["mock", "outbound_blocked"]) || net.mock !== "127.0.0.1" || !isInt(net.outbound_blocked, 0, 1_000_000)) out.push("network must be the local mock with a whole number of refused connections");
+  // date: a real day, not before this suite existed, not in the future
+  const today = new Date().toISOString().slice(0, 10);
+  if (typeof proof.measured_on !== "string" || !DATE_RE.test(proof.measured_on) || Number.isNaN(Date.parse(proof.measured_on)) || proof.measured_on < "2026-12-01" || proof.measured_on > today) out.push("measured_on is not a date between 2026-12-01 and today");
+  const env = rec(proof.environment);
+  if (!env || !exactKeys(env, ["os", "arch", "python", "node"]) || (!OS_ALLOW.has(String(env.os)) && env.os !== "Other") || (!ARCH_ALLOW.has(String(env.arch)) && env.arch !== "Other") || typeof env.python !== "string" || !VERSION_RE.test(env.python) || typeof env.node !== "string" || !VERSION_RE.test(env.node)) out.push("environment is missing or outside the allowlist");
+  const pkRaw = Array.isArray(proof.packages) ? (proof.packages as unknown[]) : [];
+  const pk = pkRaw.map(rec);
   const names = ["litellm", "openai", "httpx", "tenacity"];
-  if (pk.length !== 4 || names.some((n) => pk.filter((p) => p.ecosystem === "pypi" && p.name === n).length !== 1)) out.push("packages must list litellm, openai, httpx and tenacity once each");
-  for (const n of ["litellm", "openai"]) { const v = pk.find((p) => p.name === n)?.version; if (typeof v !== "string" || !VERSION_RE.test(v)) out.push(`${n} has no exact version`); }
-  for (const n of ["httpx", "tenacity"]) { const v = pk.find((p) => p.name === n)?.version; if (v !== null && (typeof v !== "string" || !VERSION_RE.test(v))) out.push(`${n} version is not a version`); }
+  if (pkRaw.length !== 4 || pk.some((p) => !p || !exactKeys(p, ["ecosystem", "name", "version"])) || names.some((n) => pk.filter((p) => p?.ecosystem === "pypi" && p?.name === n).length !== 1)) out.push("packages must list litellm, openai, httpx and tenacity once each");
+  for (const n of ["litellm", "openai"]) { const v = pk.find((p) => p?.name === n)?.version; if (typeof v !== "string" || !VERSION_RE.test(v)) out.push(`${n} has no exact version`); }
+  for (const n of ["httpx", "tenacity"]) { const v = pk.find((p) => p?.name === n)?.version; if (v !== null && (typeof v !== "string" || !VERSION_RE.test(v))) out.push(`${n} version is not a version`); }
+  // the two sides
   const measured: Partial<Record<"before" | "after", Measured>> = {};
   for (const side of ["before", "after"] as const) {
-    const sd = proof[side] as Record<string, unknown> | null | undefined;
-    if (!sd || typeof sd !== "object") { out.push(`${side} is missing: a fix record needs both sides measured`); continue; }
-    const config = sd.config as Record<string, unknown> | undefined, family = config?.family, settings = settingsFrom(config?.settings);
-    if ((family !== "completion" && family !== "router" && family !== "global") || !settings) { out.push(`${side}: configuration outside what this tool can run`); continue; }
+    const sd = rec(proof[side]);
+    if (!sd) { out.push(`${side} is missing: a fix record needs both sides measured`); continue; }
+    if (!exactKeys(sd, ["config", "source", "passes", "failed_rules", "cells"])) out.push(`${side}: fields are not exactly config, source, passes, failed_rules, cells`);
+    const okSource = side === "after" ? sd.source === "selected" : ["detected", "given", "default"].includes(String(sd.source));
+    if (!okSource) out.push(`${side}: source must be ${side === "after" ? "selected" : "detected, given or default"}`);
+    const config = rec(sd.config), family = config?.family, settings = settingsFrom(config?.settings);
+    if (!config || !exactKeys(config, ["id", "family", "settings"]) || (family !== "completion" && family !== "router" && family !== "global") || !settings) { out.push(`${side}: configuration outside what this tool can run`); continue; }
     const cand = make(family, settings);
-    if (config!.id !== cand.id) out.push(`${side}: config id does not match its settings`);
-    const cells = sd.cells as Record<string, unknown> | undefined;
-    const ids = cells && typeof cells === "object" && !Array.isArray(cells) ? Object.keys(cells) : [];
-    if (ids.length !== SCENARIOS.length || SCENARIOS.some((x) => !ids.includes(x.id))) { out.push(`${side}: cells must cover exactly the ${SCENARIOS.length} scenarios of suite ${SUITE_ID}/${SUITE_VERSION}`); continue; }
-    const problems = SCENARIOS.flatMap((x) => cellProblems(x.id, cells![x.id])).map((p) => `${side}.${p}`);
+    if (config.id !== cand.id) out.push(`${side}: config id does not match its settings`);
+    const cells = rec(sd.cells);
+    const ids = cells ? Object.keys(cells) : [];
+    if (!cells || ids.length !== SCENARIOS.length || SCENARIOS.some((x) => !ids.includes(x.id))) { out.push(`${side}: cells must cover exactly the ${SCENARIOS.length} scenarios of suite ${SUITE_ID}/${SUITE_VERSION}`); continue; }
+    const problems = SCENARIOS.flatMap((x) => cellProblems(x.id, cells[x.id])).map((p) => `${side}.${p}`);
     out.push(...problems);
     if (problems.length) continue;
-    const m = judge(cand, Object.fromEntries(SCENARIOS.map((x) => [x.id, asCell(x.id, cells![x.id] as Record<string, unknown>)])));
+    if (!Array.isArray(sd.failed_rules) || sd.failed_rules.some((r) => typeof r !== "string" || !RULE_CODE.test(r))) { out.push(`${side}: failed_rules must be a list of rule codes`); continue; }
+    const m = judge(cand, Object.fromEntries(SCENARIOS.map((x) => [x.id, asCell(x.id, cells[x.id] as Record<string, unknown>)])));
     if (sd.passes !== m.passes || canonical(sd.failed_rules) !== canonical(m.failed_rules)) out.push(`${side}: passes / failed_rules do not follow from its own cells`);
     measured[side] = m;
   }
-  if (measured.after && !measured.after.passes) out.push("after fails a required rule, so it is not a fix");
-  if (measured.before && measured.after) {
-    if (canonical(proof.comparison) !== canonical(compare(measured.before, measured.after))) out.push("comparison does not follow from the two sides' cells");
-    const listed = Array.isArray(proof.candidates) ? (proof.candidates as Array<Record<string, unknown>>) : [];
-    const afterId = measured.after.candidate.id;
-    if (!listed.some((c) => c.id === afterId && c.passes === true && c.requests_until_error === persistRequests(measured.after!))) out.push("after is not among the candidates as a passing setting with the same request count");
-    if (!listed.some((c) => c.id === measured.before!.candidate.id)) out.push("before is not among the candidates");
+  const b = measured.before, a = measured.after;
+  if (a && !a.passes) out.push("after fails a required rule, so it is not a fix");
+  if (b && a) {
+    const sameFamily = b.candidate.family === a.candidate.family || (b.candidate.family === "global" && a.candidate.family === "completion");
+    if (!sameFamily) out.push("before and after are different kinds of call");
+    if (a.candidate.family === "global") out.push("after cannot be a process-wide setting");
+    const rows = compare(b, a);
+    if (canonical(proof.comparison) !== canonical(rows)) out.push("comparison does not follow from the two sides' cells");
+    const better = a.candidate.id !== b.candidate.id && isImprovement(rows);
+    if ((proof.change === "patch" || proof.change === "manual") && !better) out.push(`change is ${String(proof.change)} but after is not measurably better than before`);
+    if (proof.change === "no_change" && better) out.push("change is no_change but after is measurably better than before");
+    if (proof.change === "patch" && b.candidate.family === "global") out.push("a process-wide setting is never patched");
+    const listedRaw = Array.isArray(proof.candidates) ? (proof.candidates as unknown[]) : null;
+    const listed = (listedRaw ?? []).map(rec);
+    if (!listedRaw || listed.some((c) => !c || !exactKeys(c, ["id", "passes", "requests_until_error", "failed_rules"]) || typeof c.id !== "string" || !CANDIDATE_ID.test(c.id) || typeof c.passes !== "boolean" || !isInt(c.requests_until_error, 3, 180) || !Array.isArray(c.failed_rules) || (c.failed_rules as unknown[]).some((r) => typeof r !== "string" || !RULE_CODE.test(r)) || c.passes !== ((c.failed_rules as unknown[]).length === 0))) out.push("candidates must each have an id, passes, requests_until_error and failed_rules that agree with passes");
+    else {
+      if (new Set(listed.map((c) => c!.id)).size !== listed.length) out.push("a candidate is listed twice");
+      if (!listed.some((c) => c!.id === a.candidate.id && c!.passes === true && c!.requests_until_error === persistRequests(a) && canonical(c!.failed_rules) === "[]")) out.push("after is not among the candidates as a passing setting with the same request count");
+      if (!listed.some((c) => c!.id === b.candidate.id && c!.passes === b.passes && c!.requests_until_error === persistRequests(b) && canonical(c!.failed_rules) === canonical(b.failed_rules))) out.push("before is not among the candidates with its own measurement");
+    }
   }
   if (!["patch", "no_change", "manual"].includes(String(proof.change))) out.push("change is not patch, no_change or manual");
-  const patch = proof.patch as Record<string, unknown> | null;
-  if (proof.change === "patch" && (!patch || patch.applies !== true || patch.parses !== true || !isInt(patch.sites, 1, 10_000) || (patch.checked_with !== "git" && patch.checked_with !== "patch"))) out.push("change is patch but the patch was not checked with git apply or patch");
-  if (proof.change !== "patch" && patch !== null) out.push("a patch check is recorded but change is not patch");
+  const patch = proof.patch === null ? null : rec(proof.patch);
+  if (proof.patch !== null && !patch) out.push("patch must be null or an object");
+  if (patch && !exactKeys(patch, ["files", "sites", "applies", "parses", "checked_with"])) out.push("patch fields are not exactly files, sites, applies, parses, checked_with");
+  if (proof.change === "patch" && (!patch || patch.applies !== true || patch.parses !== true || !isInt(patch.files, 1, 10_000) || !isInt(patch.sites, 1, 10_000) || (patch.checked_with !== "git" && patch.checked_with !== "patch"))) out.push("change is patch but the patch was not checked with git apply or patch");
+  if (proof.change !== "patch" && proof.patch !== null) out.push("a patch check is recorded but change is not patch");
+  // the string allowlist the generator applies, applied again here
+  if (privacyProblems(proof, []).length) out.push("a value is outside the allowlist of what this tool writes");
   return [...new Set(out)];
 }
 
@@ -809,7 +856,7 @@ export async function verifyProof(proofText: string, opts: { root: string; pytho
   try { proof = JSON.parse(proofText) as Record<string, unknown>; } catch { return { ok: false, message: "The proof is not JSON.", record: null, text: "" }; }
   // 0.8.1: nothing runs, and nothing is written, for a proof that is incomplete, unsealed or impossible
   const invalid = proofProblems(proof);
-  if (invalid.length) return { ok: false, message: `Not verified: the proof is not a complete, sealed measurement.\n${invalid.slice(0, 12).map((p) => `  - ${p}`).join("\n")}${invalid.length > 12 ? `\n  ... ${invalid.length - 12} more` : ""}`, record: null, text: "" };
+  if (invalid.length) return { ok: false, message: `Not verified: the proof is not a complete, sealed measurement.\n${invalid.slice(0, 40).map((p) => `  - ${p}`).join("\n")}${invalid.length > 40 ? `\n  ... ${invalid.length - 40} more` : ""}`, record: null, text: "" };
   const integrity = true;
   const sides: Array<["before" | "after", Candidate, Record<string, unknown>]> = [];
   for (const side of ["before", "after"] as const) {

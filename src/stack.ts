@@ -3,7 +3,7 @@
  * Only package names and version specs are extracted. `env` blocks, headers, urls, file paths and argument values
  * are never read into the result, so they cannot be sent anywhere.
  */
-import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, join, sep } from "node:path";
 
 export type VersionKind = "none" | "pinned" | "range" | "invalid";
@@ -113,11 +113,13 @@ function dependenciesInto(stack: LocalStack, pkg: Record<string, unknown>): void
 /** 0.8.2: a manifest inside a scanned folder is read only if its real path stays inside that folder (a symbolic link
  *  that leads out of the project is not followed). A file the user names explicitly is read as given. */
 function readInside(dir: string, name: string): string | null {
+  // 0.8.3: the real path is checked whatever is a link — the file itself or any folder on the way (.cursor, .vscode)
   try {
     const base = realpathSync(dir), path = join(dir, name);
     if (!existsSync(path)) return null;
-    if (lstatSync(path).isSymbolicLink()) { const real = realpathSync(path); if (!real.startsWith(base + sep)) return null; }
-    return readSmall(path);
+    const real = realpathSync(path);
+    if (!real.startsWith(base + sep)) return null;
+    return readSmall(real);
   } catch {
     return null;
   }

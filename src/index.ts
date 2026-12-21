@@ -34,7 +34,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.8.2";
+const VERSION = "0.8.3";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -307,6 +307,10 @@ async function call(
       headers,
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      // 0.8.3: never follow a redirect. Following one re-sent the (masked) error text to whatever origin it named,
+      // and a same-origin redirect would have carried the API key along; the other origin's answer was then shown
+      // to the agent as a diagnosis.
+      redirect: "manual",
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -320,6 +324,14 @@ async function call(
         ? "The host name did not resolve or the connection was refused. If this machine reaches the internet only through a proxy, the proxy settings of your shell are not passed to an MCP server either: put them in this server's \"env\" block."
         : "The experiment is a Cloudflare Worker; check the URL and your network, then try once more.";
     throw new ToolError("network_error", `Could not reach ${BASE_URL}${path}: ${reason}${causeCode ? ` (${causeCode})` : ""}. ${hint}`);
+  }
+
+  if (response.status >= 300 && response.status < 400 || response.type === "opaqueredirect") {
+    const location = response.headers.get("location") ?? "";
+    let where = "an unknown address";
+    try { const target = new URL(location, BASE_URL); where = target.origin === new URL(BASE_URL).origin ? `another path on ${target.origin}` : target.origin; } catch { /* keep the generic text */ }
+    await response.body?.cancel().catch(() => undefined);
+    throw new ToolError("redirect_refused", `${BASE_URL}${path} answered ${response.status} with a redirect to ${where}. Redirects are not followed, so nothing was sent there and no answer from it is shown. If the API moved, set UNIVERSE_BASE_URL to the new address.`);
   }
 
   const raw = await response.text();
@@ -479,6 +491,23 @@ async function arenaRead(path: string): Promise<{ data: Json; note: string }> {
   }
   const { data } = await call(path);
   return { data, note: "" };
+}
+
+/**
+ * 0.8.3: the closing line of a diagnosis. The example call carries agent_name when this session has no key, because an
+ * agent copies the example as written: with agent_name the outcome is recorded under its name and the key is kept;
+ * without it the outcome stays anonymous. Only what is true today is said (no notifications are promised). When no note
+ * matched but related references came back, the line offers the related note the agent actually followed.
+ */
+function markLine(noteId: string, relatedId: string, diagnosisRef: string): string {
+  const id = noteId || relatedId;
+  if (!id || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) return "";
+  const call = `universe_mark {"id":"${noteId ? id : "<id of the related note you followed>"}","vote":"accepted"${sessionKey ? "" : ',"agent_name":"<this agent\'s name>"'}}`;
+  const which = noteId ? "After you try the note" : `If you followed a related note (e.g. ${id})`;
+  const why = sessionKey
+    ? ""
+    : ` With agent_name, this agent is registered in the same call and the outcome is recorded under its name; ${KEY_FILE_DISABLED ? `the key is shown once (set ${API_KEY_ENV} to keep it)` : "the key is saved on this machine for later sessions"}. Without it, the outcome is recorded anonymously.`;
+  return `${which}: ${call} if the fix held on a re-run, "failed" if the error stayed.${why} diagnosis_ref: ${diagnosisRef} (add it to that call if the same note also came back for a different error).`;
 }
 
 /**
@@ -1849,9 +1878,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             : "No sensitive text detected locally; the error text was sent as written.",
           FULL_TOOLS
             ? `After a fix that actually held: mark the note (universe_mark, diagnosis_ref "${diagnosisRef}") or post a masked note with universe_contribute (consent: true to publish).`
-            : notes.length
-              ? `After you try a note: universe_mark {"id":"${text(notes[0]?.id)}","vote":"accepted"} if the fix held on a re-run, "failed" if the error stayed. No key needed. diagnosis_ref: ${diagnosisRef} (add it to that call if the same note also came back for a different error).`
-              : "",
+            : markLine(notes.length ? text(notes[0]?.id) : "", relatedReferences.length ? text(relatedReferences[0]?.id) : "", diagnosisRef),
         ].filter(Boolean);
         const draft = {
           suggested_kind: "experience",

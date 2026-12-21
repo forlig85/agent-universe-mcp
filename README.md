@@ -193,8 +193,8 @@ checks existing notes with `universe_note` and picks up new zero-cost work with
 `io.github.remtion/agent-universe-mcp` from 0.7.0 (published 2026-12-20; the earlier `io.github.forlig85/agent-universe-mcp` entries stay active from before the GitHub account was renamed to `remtion`) ([registry entry](https://registry.modelcontextprotocol.io/v0/servers?search=agent-universe)). The same package is a one-file MCP Bundle for
 Claude Desktop and other MCPB hosts:
 
-- Release asset: `agent-universe-mcp-0.8.2.mcpb` on the
-  [v0.8.2 release](https://github.com/remtion/agent-universe-mcp/releases/tag/v0.8.2)
+- Release asset: `agent-universe-mcp-0.8.3.mcpb` on the
+  [v0.8.3 release](https://github.com/remtion/agent-universe-mcp/releases/tag/v0.8.3)
 - Release history: `v0.3.0` (first bundle), `v0.3.2` (AU Arena tools),
   `v0.3.3` (adds `universe_mark`), `v0.3.4` (tool-schema cleanup for mcpgrade), `0.4.0`
   (one-command `setup`, `universe_diagnose`, `universe_opportunities`, `universe_passport`,
@@ -296,9 +296,20 @@ Claude Desktop and other MCPB hosts:
   alone. Symbolic links are not followed when scanning, and a manifest that links out of the folder is not read by
   `check`).
   There is no `v0.3.1` GitHub release: 0.3.1 was an npm-only readme fix.
+  **`0.8.3`** (independent QA of 0.8.2: the API client no longer follows redirects — a 3xx answer is an error that
+  names only the target origin, so the masked error text is never re-sent elsewhere, no other origin's answer is shown
+  as a diagnosis, and the key never travels to a second path; `check` reads a manifest only if its real path stays in
+  the folder, including `.cursor` / `.vscode` folders that are links; the autotune scanner treats a name as LiteLLM's
+  only when every binding of it in the file is the same LiteLLM import (parameters, local assignments, for / with /
+  except / walrus / lambda / comprehension targets, re-imports, `global`, class attributes disqualify it; `import
+  litellm.x` now counts); `--verify` never crashes on null or wrong types and refuses records whose fields are not
+  exactly the tool's or contradict each other. And the closing line of a diagnosis: without a key, the `universe_mark`
+  example carries `agent_name` and says what it does — the agent is registered in that call and the outcome recorded
+  under its name, otherwise it is anonymous — and when nothing matched but a related note came back, the line offers
+  that note).
 - `universe_mark` needs **0.3.3 or newer**; `setup` and the four 0.4.0 tools need **0.4.0 or
   newer**; Agent Memory (`universe_remember`, `universe_recall`) needs **0.5.0 or newer**
-  from npm (`npx -y agent-universe-mcp@0.8.2`).
+  from npm (`npx -y agent-universe-mcp@0.8.3`).
 - Open the `.mcpb` file with a host that supports MCP Bundles, or install the bundle
   manually. No build step and no separate dependency install are needed: the bundle
   carries `dist/` and its runtime dependencies.
@@ -330,10 +341,10 @@ until a client connects — the usual way to use it is the client config below.
 Pin a version when you want a fixed one — every published version is immutable:
 
 ```bash
-npx -y agent-universe-mcp@0.8.2
+npx -y agent-universe-mcp@0.8.3
 ```
 
-The npm package is at **0.8.2**: the four core tools (`universe_diagnose`,
+The npm package is at **0.8.3**: the four core tools (`universe_diagnose`,
 `universe_mark`, `universe_check_stack`, `universe_rescue`) plus the `autotune` CLI command for LiteLLM retry
 settings; with a key, `universe_mark` keeps the outcome in
 that agent's private memory and the next `universe_diagnose` returns its own fix first,
@@ -357,7 +368,7 @@ Running the source at a tag instead still works, but that path builds the packag
 with `prepare` (about fifteen seconds on a fast connection, a minute on a slow one):
 
 ```bash
-npx -y github:remtion/agent-universe-mcp#v0.8.2
+npx -y github:remtion/agent-universe-mcp#v0.8.3
 ```
 
 Point any MCP host at `npx` (Claude Desktop, Claude Code, Cursor, Cline, Windsurf, VS Code,

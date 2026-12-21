@@ -260,7 +260,8 @@ try {
   check("a miss points at universe_rescue with agent_name and says how the answer comes back", missText.includes("universe_rescue {") && missText.includes("agent_name") && missText.includes("next universe_diagnose call"));
   check("a miss does not suggest marking anything", !missText.includes("universe_mark"));
   const hit = await tool(lean.rpc, "universe_diagnose", { error: "read ECONNRESET" });
-  check("a hit names the exact mark call for the returned note", toolText(hit).includes('universe_mark {"id":"ctb_core1","vote":"accepted"}'));
+  check("a hit names the exact mark call for the returned note", toolText(hit).includes('universe_mark {"id":"ctb_core1","vote":"accepted","agent_name":"<this agent\'s name>"}'));
+  check("0.8.3: without a key the mark example carries agent_name and says only what is true", /With agent_name, this agent is registered in the same call and the outcome is recorded under its name/.test(toolText(hit)) && /recorded anonymously/.test(toolText(hit)) && !/No key needed/.test(toolText(hit)) && !/notif|tell you when|alert/i.test(toolText(hit).split("diagnosis_ref")[0].split("If you fix it")[0].slice(-400)));
 
   console.log("\nmark input");
   const byUrl = await tool(lean.rpc, "universe_mark", { id: "http://x/contributions/ctb_core1/reproduce", vote: "accepted" });

@@ -159,22 +159,44 @@ root = job["root"]
 out = {"python_ok": sys.version_info >= (3, 9), "files": []}
 
 def litellm_names(tree):
-    mod, comp, acomp, router = set(), set(), set(), set()
+    # 0.8.3: a name counts as LiteLLM's only if EVERY binding of that name anywhere in the file (any scope) is the
+    # same LiteLLM import. Parameters, assignments, for / with / except / walrus / comprehension targets, defs,
+    # classes, other imports, global / nonlocal and del all count as bindings, so any of them disqualifies the name.
+    binds = {}
+    def bind(name, kind):
+        if name: binds.setdefault(name, []).append(kind)
+    star_elsewhere = False
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
-                if a.name == "litellm": mod.add(a.asname or "litellm")
-        elif isinstance(node, ast.ImportFrom) and node.module == "litellm" and node.level == 0:
+                top = a.name.split(".")[0]
+                if a.asname: bind(a.asname, "mod" if a.name == "litellm" else "other")
+                else: bind(top, "mod" if top == "litellm" else "other")
+        elif isinstance(node, ast.ImportFrom):
+            from_litellm = node.module == "litellm" and node.level == 0
             for a in node.names:
-                target = {"completion": comp, "acompletion": acomp, "Router": router}.get(a.name)
-                if target is not None: target.add(a.asname or a.name)
-    shadow = set()
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): shadow.add(node.name)
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-            for t in (node.targets if isinstance(node, ast.Assign) else [node.target]):
-                if isinstance(t, ast.Name): shadow.add(t.id)
-    return mod - shadow, comp - shadow, acomp - shadow, router - shadow
+                if a.name == "*": star_elsewhere = True; continue
+                kind = {"completion": "comp", "acompletion": "acomp", "Router": "router"}.get(a.name, "other") if from_litellm else "other"
+                bind(a.asname or a.name, kind)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bind(node.name, "other")
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            bind(node.id, "other")
+        elif isinstance(node, ast.arg):
+            bind(node.arg, "other")
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            bind(node.name, "other")
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            for n in node.names: bind(n, "other")
+        elif type(node).__name__ in ("MatchAs", "MatchStar") and getattr(node, "name", None):
+            bind(node.name, "other")
+        elif type(node).__name__ == "MatchMapping" and getattr(node, "rest", None):
+            bind(node.rest, "other")
+    def only(kind):
+        return {n for n, ks in binds.items() if ks and all(k == kind for k in ks)}
+    if star_elsewhere:      # a star import can bind any bare name: bare-name calls are not trusted
+        return only("mod"), set(), set(), set()
+    return only("mod"), only("comp"), only("acomp"), only("router")
 
 def family_of(call, names):
     mod, comp, acomp, router = names

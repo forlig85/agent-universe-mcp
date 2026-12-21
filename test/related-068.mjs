@@ -97,7 +97,7 @@ try {
   check("a linked result: exactly one line, with this server's URL", count(withResult, "Measured data for this error") === 1 && withResult.includes(resultLine), withResult.slice(0, 400));
   check("and the ids in the JSON part", withResult.includes(`"url": "${base}/results/${RES.id}"`) && !withResult.includes('"task"'));
   check("the rest of the answer is unchanged", normal(withResult.replace(`${resultLine}\n`, "").replace(/\s*"related": \{[^}]*\{[^}]*\}\s*\},/, "")) === normal(plain.replace("E_PLAIN", "E_RESULT")), "differs beyond the added line");
-  check("the mark hint is still there", withResult.includes(`universe_mark {"id":"${NOTE.id}","vote":"accepted"}`));
+  check("the mark hint is still there", withResult.includes(`universe_mark {"id":"${NOTE.id}","vote":"accepted","agent_name":"<this agent's name>"}`));
   check("no price, reward or sign-up wording", !/ticket|earn|reward|join|sign ?up|\$/i.test(resultLine));
 
   const withTask = await diagnose(s, "E_TASK pipe closed");
