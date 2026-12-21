@@ -22,6 +22,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, sta
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runAutotuneCommand } from "./autotune.js";
 import { globalConfigFiles, mergeStacks, parsePackageSpec, readLocalStack, readStackFile, splitNpmSpec, type LocalStack, type StackServer, type VersionKind } from "./stack.js";
 import {
   SETUP_USAGE,
@@ -33,7 +34,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.7.2";
+const VERSION = "0.8.0";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -2582,6 +2583,10 @@ async function main() {
   }
   if (first === "--help" || first === "-h") {
     process.stdout.write(SETUP_USAGE);
+    return;
+  }
+  if (first === "autotune") {
+    process.exitCode = await runAutotuneCommand(argv.slice(1), VERSION);
     return;
   }
   if (first === "check" || first === "check-stack") {

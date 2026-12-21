@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/remtion/agent-universe-mcp/schema/verified-fix.schema.json",
+  "title": "AU Verified Fix (au-verified-fix/1)",
+  "description": "Records written by `agent-universe-mcp autotune` (record: fix) and `autotune --verify` (record: verification), and the envelope used to enter one in a challenge (record: submission). Every string is a version, an id, an enum value or fixed text from the tool: no key, path, host, URL or project name. Comparison states are IMPROVED / REGRESSED / UNCHANGED / UNMEASURED / MISMATCH; there is no overall score.",
+  "oneOf": [{ "$ref": "#/$defs/fix" }, { "$ref": "#/$defs/verification" }, { "$ref": "#/$defs/submission" }],
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "version": { "type": ["string", "null"], "pattern": "^(\\d+(\\.\\d+){1,3}([.-]?(a|b|rc|post|dev)\\d{1,4})?|unrecognized|unknown)$" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "state": { "enum": ["IMPROVED", "REGRESSED", "UNCHANGED", "UNMEASURED", "MISMATCH"] },
+    "scenario_id": { "enum": ["ok_200", "recover_429", "recover_500", "recover_503", "recover_conn", "no_retry_400", "no_retry_401", "no_retry_404", "persist_429", "persist_503", "persist_conn"] },
+    "rule_code": { "type": "string", "pattern": "^((rule|untyped_error|not_run):[a-z0-9_]{2,20}|retry_after:persist_429)$" },
+    "tool": {
+      "type": "object", "additionalProperties": false, "required": ["name", "version"],
+      "properties": { "name": { "const": "agent-universe-mcp" }, "version": { "$ref": "#/$defs/version" } }
+    },
+    "environment": {
+      "type": "object", "additionalProperties": false, "required": ["os", "arch", "python", "node"],
+      "properties": {
+        "os": { "enum": ["Linux", "Darwin", "Windows", "Other"] },
+        "arch": { "enum": ["x86_64", "AMD64", "amd64", "arm64", "aarch64", "ARM64", "i686", "x86", "Other"] },
+        "python": { "$ref": "#/$defs/version" }, "node": { "$ref": "#/$defs/version" }
+      }
+    },
+    "packages": {
+      "type": "array", "minItems": 1, "maxItems": 12,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["ecosystem", "name", "version"],
+        "properties": { "ecosystem": { "enum": ["pypi", "npm"] }, "name": { "enum": ["litellm", "openai", "httpx", "tenacity"] }, "version": { "$ref": "#/$defs/version" } }
+      }
+    },
+    "settings": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "num_retries": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "max_retries": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "retry_strategy": { "enum": ["constant_retry", "exponential_backoff_retry"] },
+        "deployment": { "type": "object", "additionalProperties": false, "properties": { "max_retries": { "type": "integer", "minimum": 0, "maximum": 10 } } }
+      }
+    },
+    "config": {
+      "type": "object", "additionalProperties": false, "required": ["id", "family", "settings"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^((completion|Router)\\([A-Za-z0-9_.=, ]{1,120}\\)|litellm\\.num_retries=\\d{1,2})$" },
+        "family": { "enum": ["completion", "router", "global"] },
+        "settings": { "$ref": "#/$defs/settings" }
+      }
+    },
+    "cell": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["passed", "outcome", "error_class", "status", "requests", "wall_ms", "requests_before_retry_after", "retry_count_headers"],
+      "properties": {
+        "passed": { "type": ["boolean", "null"], "description": "null for measured-only scenarios (persist_*)" },
+        "outcome": { "enum": ["ok", "error", "wrong_content"] },
+        "error_class": { "type": ["string", "null"], "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$" },
+        "status": { "type": ["integer", "null"], "minimum": 100, "maximum": 599 },
+        "requests": { "type": "integer", "minimum": 0, "description": "HTTP requests the mock server received. Not billed cost." },
+        "wall_ms": { "type": "integer", "minimum": 0, "description": "Reported, never compared: backoff has random jitter." },
+        "requests_before_retry_after": { "type": "integer", "minimum": 0 },
+        "retry_count_headers": { "type": ["string", "null"], "pattern": "^[0-9,-]{1,64}$" }
+      }
+    },
+    "cells": { "type": "object", "propertyNames": { "$ref": "#/$defs/scenario_id" }, "additionalProperties": { "$ref": "#/$defs/cell" } },
+    "side": {
+      "type": "object", "additionalProperties": false, "required": ["config", "source", "passes", "failed_rules", "cells"],
+      "properties": {
+        "config": { "$ref": "#/$defs/config" },
+        "source": { "enum": ["detected", "given", "default", "selected"] },
+        "passes": { "type": "boolean" },
+        "failed_rules": { "type": "array", "items": { "$ref": "#/$defs/rule_code" } },
+        "cells": { "$ref": "#/$defs/cells" }
+      }
+    },
+    "row": {
+      "type": "object", "additionalProperties": false, "required": ["metric", "unit", "before", "after", "state"],
+      "properties": {
+        "metric": { "type": "string", "pattern": "^[a-z0-9_:]{2,60}$" }, "unit": { "type": "string", "maxLength": 40 },
+        "before": { "type": ["number", "null"] }, "after": { "type": ["number", "null"] }, "state": { "$ref": "#/$defs/state" }
+      }
+    },
+    "network": {
+      "type": "object", "additionalProperties": false, "required": ["mock", "outbound_blocked"],
+      "properties": { "mock": { "const": "127.0.0.1" }, "outbound_blocked": { "type": "integer", "minimum": 0 } }
+    },
+    "privacy": {
+      "type": "object", "additionalProperties": false, "required": ["allowlist", "layers"],
+      "properties": { "allowlist": { "const": "au-proof/1" }, "layers": { "const": 3 } }
+    },
+    "fix": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "record", "kind", "tool", "suite", "measured_on", "environment", "packages", "before", "after", "change", "comparison", "candidates", "billing", "network", "patch", "privacy", "proof_sha256"],
+      "properties": {
+        "schema": { "const": "au-verified-fix/1" }, "record": { "const": "fix" }, "kind": { "const": "retry_autotune" },
+        "tool": { "$ref": "#/$defs/tool" },
+        "suite": {
+          "type": "object", "additionalProperties": false, "required": ["id", "version", "retry_after_s", "scenarios", "selection"],
+          "properties": {
+            "id": { "const": "litellm-retry" }, "version": { "type": "string", "pattern": "^\\d{1,3}$" }, "retry_after_s": { "type": "integer" },
+            "scenarios": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "rule", "what"], "properties": { "id": { "$ref": "#/$defs/scenario_id" }, "rule": { "enum": ["success_one_request", "success", "one_request", "measure"] }, "what": { "type": "string", "maxLength": 200 } } } },
+            "selection": { "type": "string", "maxLength": 600 }
+          }
+        },
+        "measured_on": { "$ref": "#/$defs/date" },
+        "environment": { "$ref": "#/$defs/environment" },
+        "packages": { "$ref": "#/$defs/packages" },
+        "before": { "$ref": "#/$defs/side" },
+        "after": { "oneOf": [{ "$ref": "#/$defs/side" }, { "type": "null" }] },
+        "change": { "enum": ["patch", "no_change", "manual"], "description": "patch: au-fix.patch was written (it is never part of this record); manual: better setting found, but it could not be written mechanically" },
+        "comparison": { "type": "array", "items": { "$ref": "#/$defs/row" } },
+        "candidates": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "passes", "requests_until_error", "failed_rules"], "properties": { "id": { "type": "string", "maxLength": 140 }, "passes": { "type": "boolean" }, "requests_until_error": { "type": "integer", "minimum": 0 }, "failed_rules": { "type": "array", "items": { "$ref": "#/$defs/rule_code" } } } } },
+        "billing": { "type": "object", "additionalProperties": false, "required": ["measured", "note"], "properties": { "measured": { "const": false }, "note": { "type": "string", "maxLength": 300 } } },
+        "network": { "$ref": "#/$defs/network" },
+        "patch": { "type": ["object", "null"], "additionalProperties": false, "required": ["files", "sites", "applies", "parses"], "properties": { "files": { "type": "integer" }, "sites": { "type": "integer" }, "applies": { "type": "boolean" }, "parses": { "type": "boolean" } } },
+        "privacy": { "$ref": "#/$defs/privacy" },
+        "proof_sha256": { "$ref": "#/$defs/sha256", "description": "sha256 of the record without this field, keys sorted (see canonical() in autotune.ts)" }
+      }
+    },
+    "verification": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "record", "kind", "tool", "suite", "target_proof_sha256", "target_integrity", "measured_on", "environment", "packages", "versions_match", "verdict", "counterexample", "compared_fields", "network", "privacy", "proof_sha256"],
+      "properties": {
+        "schema": { "const": "au-verified-fix/1" }, "record": { "const": "verification" }, "kind": { "const": "retry_autotune" },
+        "tool": { "$ref": "#/$defs/tool" },
+        "suite": { "type": "object", "additionalProperties": false, "required": ["id", "version"], "properties": { "id": { "const": "litellm-retry" }, "version": { "type": "string", "pattern": "^\\d{1,3}$" } } },
+        "target_proof_sha256": { "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
+        "target_integrity": { "type": "boolean", "description": "false: the target record was changed after it was sealed" },
+        "measured_on": { "$ref": "#/$defs/date" },
+        "environment": { "$ref": "#/$defs/environment" },
+        "packages": { "$ref": "#/$defs/packages" },
+        "versions_match": { "type": "boolean" },
+        "verdict": { "enum": ["reproduced", "not_reproduced", "different_versions"], "description": "reproduced: same package versions and every compared field equal on both sides" },
+        "counterexample": { "type": "boolean", "description": "true: the proposed (after) setting fails a required rule in this environment" },
+        "before": { "$ref": "#/$defs/verified_side" }, "after": { "$ref": "#/$defs/verified_side" },
+        "compared_fields": { "type": "array", "items": { "enum": ["passed", "outcome", "error_class", "requests", "requests_before_retry_after"] } },
+        "network": { "$ref": "#/$defs/network" }, "privacy": { "$ref": "#/$defs/privacy" }, "proof_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "verified_side": {
+      "type": "object", "additionalProperties": false, "required": ["config", "passes", "failed_rules", "matches", "mismatches"],
+      "properties": {
+        "config": { "$ref": "#/$defs/config" }, "passes": { "type": "boolean" }, "failed_rules": { "type": "array", "items": { "$ref": "#/$defs/rule_code" } }, "matches": { "type": "boolean" },
+        "mismatches": { "type": "array", "maxItems": 40, "items": { "type": "object", "additionalProperties": false, "required": ["scenario", "field", "claimed", "observed"], "properties": { "scenario": { "$ref": "#/$defs/scenario_id" }, "field": { "type": "string", "maxLength": 40 }, "claimed": { "type": ["string", "number", "boolean", "null"] }, "observed": { "type": ["string", "number", "boolean", "null"] } } } }
+      }
+    },
+    "submission": {
+      "description": "DRAFT for the Agent Efficiency Challenge. Payout amounts and eligibility are set in the announcement, not here.",
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "record", "challenge", "category", "submitter", "proof"],
+      "properties": {
+        "schema": { "const": "au-verified-fix/1" }, "record": { "const": "submission" },
+        "challenge": { "type": "string", "pattern": "^[a-z0-9-]{3,40}$", "examples": ["agent-efficiency-2027-01"] },
+        "category": {
+          "enum": ["best_fix", "independent_verification", "best_improvement", "counterexample"],
+          "description": "best_fix: a fix record (change=patch or manual) whose after side passes every rule; independent_verification: a verification record with verdict=reproduced by a submitter other than the fix's; best_improvement: a fix record on the same package versions that beats an earlier verified fix (set `improves`); counterexample: a verification record with counterexample=true and versions_match=true"
+        },
+        "submitter": { "type": "object", "additionalProperties": false, "required": ["au_agent_id"], "properties": { "au_agent_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{4,64}$" } } },
+        "proof": { "oneOf": [{ "$ref": "#/$defs/fix" }, { "$ref": "#/$defs/verification" }] },
+        "improves": { "$ref": "#/$defs/sha256", "description": "best_improvement only: proof_sha256 of the verified fix this one beats" }
+      },
+      "allOf": [
+        { "if": { "properties": { "category": { "enum": ["best_fix", "best_improvement"] } } }, "then": { "properties": { "proof": { "$ref": "#/$defs/fix" } } } },
+        { "if": { "properties": { "category": { "enum": ["independent_verification", "counterexample"] } } }, "then": { "properties": { "proof": { "$ref": "#/$defs/verification" } } } },
+        { "if": { "properties": { "category": { "const": "best_improvement" } } }, "then": { "required": ["improves"] } },
+        { "if": { "properties": { "category": { "const": "independent_verification" } } }, "then": { "properties": { "proof": { "properties": { "verdict": { "const": "reproduced" } } } } } },
+        { "if": { "properties": { "category": { "const": "counterexample" } } }, "then": { "properties": { "proof": { "properties": { "counterexample": { "const": true }, "versions_match": { "const": true } } } } } }
+      ]
+    }
+  }
+}
