@@ -23,7 +23,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runAutotuneCommand } from "./autotune.js";
-import { globalConfigFiles, mergeStacks, parsePackageSpec, readLocalStack, readStackFile, splitNpmSpec, type LocalStack, type StackServer, type VersionKind } from "./stack.js";
+import { canonicalPackage, globalConfigFiles, mergeStacks, parsePackageSpec, readLocalStack, readStackFile, splitNpmSpec, type LocalStack, type StackServer, type VersionKind } from "./stack.js";
 import {
   SETUP_USAGE,
   defaultSetupOptions,
@@ -34,7 +34,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.8.0";
+const VERSION = "0.8.1";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -1220,9 +1220,21 @@ async function runCheckStack(input: Json, extraStacks: LocalStack[] = []): Promi
     const parsed = splitNpmSpec(spec);
     servers.push(parsed ? { label: parsed.name, package: parsed.name, version: parsed.version, versionKind: parsed.versionKind } : { label: "unrecognized server spec", package: null, version: null, versionKind: "invalid" });
   }
-  const packages = [...new Set([...local.packages, ...explicit])];
+  // 0.8.1: every package entry, from files or arguments, is rebuilt into its canonical form before it is kept anywhere
+  const canonicalNotes: string[] = [...(local.notes ?? [])];
+  const canonicalList = (specs: string[], from: string): string[] => {
+    const out: string[] = [];
+    for (const spec of specs) {
+      const c = canonicalPackage(spec);
+      if (!c) { canonicalNotes.push(`a ${from} entry was not an ecosystem:name@version identifier — dropped`); continue; }
+      if (c.held) canonicalNotes.push(`${c.entry} — version spec is not a plain version; held locally, not sent`);
+      out.push(c.entry);
+    }
+    return out;
+  };
+  const packages = [...new Set([...canonicalList(local.packages, "file"), ...canonicalList(explicit, "packages")])];
   const beforeInput = input.before && typeof input.before === "object" && !Array.isArray(input.before) ? (input.before as Json) : null;
-  const before: StackSnapshot | null = beforeInput ? { packages: stackStrings(beforeInput.packages), mcp_servers: stackStrings(beforeInput.mcp_servers) } : null;
+  const before: StackSnapshot | null = beforeInput ? { packages: canonicalList(stackStrings(beforeInput.packages), "before"), mcp_servers: stackStrings(beforeInput.mcp_servers).map((spec) => splitNpmSpec(spec)).filter((x): x is NonNullable<typeof x> => x !== null && x.versionKind !== "invalid").map((x) => (x.version ? `${x.name}@${x.version}` : x.name)) } : null;
   // Servers whose version spec was not a plain pinned version are not carried in the snapshot (0.7.2); the snapshot is
   // local, but keeping it to canonical identifiers means a later --before cannot send anything else either.
   const snapshot: StackSnapshot = { packages, mcp_servers: servers.filter((s) => s.package && s.versionKind !== "invalid").map(serverSpec) };
@@ -1249,7 +1261,7 @@ async function runCheckStack(input: Json, extraStacks: LocalStack[] = []): Promi
     if ((eco === "npm" || eco === "pypi") && name) measuredPairs.add(`${eco}:${name}`);
   }
   const templates = (listing.next_action_templates ?? {}) as Json;
-  const heldNotes = new Set<string>();
+  const heldNotes = new Set<string>(canonicalNotes);
   // Canonical, re-built identifier (never the raw input string) for a package entry, or null when held.
   const publicPackage = (spec: string): string | null => {
     const parsed = parsePackageSpec(spec);

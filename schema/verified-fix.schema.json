@@ -55,7 +55,7 @@
         "outcome": { "enum": ["ok", "error", "wrong_content"] },
         "error_class": { "type": ["string", "null"], "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$" },
         "status": { "type": ["integer", "null"], "minimum": 100, "maximum": 599 },
-        "requests": { "type": "integer", "minimum": 0, "description": "HTTP requests the mock server received. Not billed cost." },
+        "requests": { "type": "integer", "minimum": 1, "description": "HTTP requests the mock server received (every scenario reaches it at least once). Not billed cost." },
         "wall_ms": { "type": "integer", "minimum": 0, "description": "Reported, never compared: backoff has random jitter." },
         "requests_before_retry_after": { "type": "integer", "minimum": 0 },
         "retry_count_headers": { "type": ["string", "null"], "pattern": "^[0-9,-]{1,64}$" }
@@ -96,7 +96,7 @@
         "suite": {
           "type": "object", "additionalProperties": false, "required": ["id", "version", "retry_after_s", "scenarios", "selection"],
           "properties": {
-            "id": { "const": "litellm-retry" }, "version": { "type": "string", "pattern": "^\\d{1,3}$" }, "retry_after_s": { "type": "integer" },
+            "id": { "const": "litellm-retry" }, "version": { "type": "string", "pattern": "^(?:[2-9]|[1-9]\\d{1,2})$", "description": "2 or later. Suite 1 records came from the 0.8.0 verifier, which could call an empty proof reproduced; they are not accepted." }, "retry_after_s": { "type": "integer" },
             "scenarios": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "rule", "what"], "properties": { "id": { "$ref": "#/$defs/scenario_id" }, "rule": { "enum": ["success_one_request", "success", "one_request", "measure"] }, "what": { "type": "string", "maxLength": 200 } } } },
             "selection": { "type": "string", "maxLength": 600 }
           }
@@ -122,9 +122,9 @@
       "properties": {
         "schema": { "const": "au-verified-fix/1" }, "record": { "const": "verification" }, "kind": { "const": "retry_autotune" },
         "tool": { "$ref": "#/$defs/tool" },
-        "suite": { "type": "object", "additionalProperties": false, "required": ["id", "version"], "properties": { "id": { "const": "litellm-retry" }, "version": { "type": "string", "pattern": "^\\d{1,3}$" } } },
+        "suite": { "type": "object", "additionalProperties": false, "required": ["id", "version"], "properties": { "id": { "const": "litellm-retry" }, "version": { "type": "string", "pattern": "^(?:[2-9]|[1-9]\\d{1,2})$" } } },
         "target_proof_sha256": { "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
-        "target_integrity": { "type": "boolean", "description": "false: the target record was changed after it was sealed" },
+        "target_integrity": { "const": true, "description": "0.8.1: a proof whose hash does not match is refused before anything runs, so a verification record always has true here" },
         "measured_on": { "$ref": "#/$defs/date" },
         "environment": { "$ref": "#/$defs/environment" },
         "packages": { "$ref": "#/$defs/packages" },
@@ -132,7 +132,7 @@
         "verdict": { "enum": ["reproduced", "not_reproduced", "different_versions"], "description": "reproduced: same package versions and every compared field equal on both sides" },
         "counterexample": { "type": "boolean", "description": "true: the proposed (after) setting fails a required rule in this environment" },
         "before": { "$ref": "#/$defs/verified_side" }, "after": { "$ref": "#/$defs/verified_side" },
-        "compared_fields": { "type": "array", "items": { "enum": ["passed", "outcome", "error_class", "requests", "requests_before_retry_after"] } },
+        "compared_fields": { "type": "array", "items": { "enum": ["passed", "outcome", "error_class", "status", "requests", "requests_before_retry_after"] } },
         "network": { "$ref": "#/$defs/network" }, "privacy": { "$ref": "#/$defs/privacy" }, "proof_sha256": { "$ref": "#/$defs/sha256" }
       }
     },

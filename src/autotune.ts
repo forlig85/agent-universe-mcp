@@ -20,7 +20,9 @@ import { HARNESS_PY } from "./autotune-harness.js";
 
 // ── the suite ───────────────────────────────────────────────────────────────────────────────────────────────────────
 export const SUITE_ID = "litellm-retry";
-export const SUITE_VERSION = "1";
+/** 2 (0.8.1): same scenarios as 1. --verify now refuses incomplete, unsealed or impossible proofs; records made by the
+ *  0.8.0 verifier (suite 1), which could call an empty proof reproduced, are not accepted any more. */
+export const SUITE_VERSION = "2";
 export const RETRY_AFTER_S = 1;
 
 type Step = number | "reset";
@@ -56,7 +58,7 @@ export function candidateId(family: Family, s: Settings): string {
   return family === "completion" ? `completion(${body})` : family === "router" ? `Router(${body})` : `litellm.${body.replace(/, /g, "; litellm.")}`;
 }
 /** patchable: the setting can be written as keyword arguments of the call (a deployment's own settings cannot). */
-const make = (family: Family, settings: Settings, explicit = true): Candidate => ({ id: candidateId(family, settings), family, settings, explicit, patchable: family !== "global" && settings.deployment === undefined });
+export const make = (family: Family, settings: Settings, explicit = true): Candidate => ({ id: candidateId(family, settings), family, settings, explicit, patchable: family !== "global" && settings.deployment === undefined });
 
 /** The search space for one family. Bounded on purpose: 0..3 retries covers every setting seen in practice. */
 export function candidatesFor(family: Family, tenacity: boolean): Candidate[] {
@@ -483,11 +485,11 @@ const cleanVersion = (v: unknown) => (typeof v === "string" && v.length <= 24 &&
 export const BILLING_NOTE = "Counts are HTTP requests received by a local mock server. Whether a provider bills a failed request (429, 5xx, dropped connection) was not measured.";
 export const SELECTION_RULE = "Keep candidates that pass every required rule (recover from each transient failure, wait for Retry-After, never retry 400/401/404, fail with a typed error). Among them pick the fewest requests until a persistent failure surfaces, then the shortest recovery time, then the shortest time until the error, then an explicit setting over a library default.";
 
-function cellOut(c: Cell | undefined) {
+export function cellOut(c: Cell | undefined) {
   if (!c) return null;
   return { passed: c.passed, outcome: c.outcome === "ok" ? "ok" : c.outcome === "error" ? "error" : "wrong_content", error_class: c.error_class, status: c.status, requests: c.requests, wall_ms: c.wall_ms, requests_before_retry_after: c.early_after_retry_after, retry_count_headers: c.retry_count_headers };
 }
-function sideOut(m: Measured, source: "detected" | "given" | "default" | "selected") {
+export function sideOut(m: Measured, source: "detected" | "given" | "default" | "selected") {
   return { config: { id: m.candidate.id, family: m.candidate.family, settings: m.candidate.settings }, source, passes: m.passes, failed_rules: m.failed_rules, cells: Object.fromEntries(SCENARIOS.map((s) => [s.id, cellOut(m.cells[s.id])])) };
 }
 export function environmentOut(env: Env | null) {
@@ -663,22 +665,12 @@ export async function autotune(opts: AutotuneOptions): Promise<AutotuneResult> {
     } else result.change = "manual";
   }
   // 5. the proof
-  const proof = seal({
-    schema: PROOF_SCHEMA, record: "fix", kind: "retry_autotune",
-    tool: { name: "agent-universe-mcp", version: TOOL_VERSION },
-    suite: { id: SUITE_ID, version: SUITE_VERSION, retry_after_s: RETRY_AFTER_S, scenarios: SCENARIOS.map((s) => ({ id: s.id, rule: s.rule, what: s.what })), selection: SELECTION_RULE },
-    measured_on: new Date().toISOString().slice(0, 10),
-    ...environmentOut(env),
-    before: sideOut(before, source),
-    after: result.after ? sideOut(result.after, "selected") : null,
-    change: result.change,
-    comparison: result.rows,
-    candidates: run.measured.map((m) => ({ id: m.candidate.id, passes: m.passes, requests_until_error: persistRequests(m), failed_rules: m.failed_rules })),
-    billing: { measured: false, note: BILLING_NOTE },
-    network: { mock: "127.0.0.1", outbound_blocked: run.outboundBlocked },
-    patch: result.patchCheck ? { files: result.patchCheck.files, sites: result.patchCheck.sites, applies: result.patchCheck.applies, parses: result.patchCheck.parses } : null,
-    privacy: { allowlist: "au-proof/1", layers: 3 },
-  });
+  const proof = buildProof({ env, before, after: result.after, source, change: result.change, rows: result.rows, measured: run.measured, outboundBlocked: run.outboundBlocked, patchCheck: result.patchCheck });
+  // 0.8.1: the generator holds itself to the verifier's rules, so a written fix record is always verifiable
+  if (result.after) {
+    const own = proofProblems(proof);
+    if (own.length) { result.message = `au-proof.json was not written: it does not pass its own checks (${own.slice(0, 3).join("; ")}).`; return result; }
+  }
   const problems = privacyProblems(proof, forbiddenValues(opts.root));
   if (problems.length) { result.message = `au-proof.json was not written: ${problems.join("; ")}.`; return result; }
   result.proof = proof;
@@ -693,6 +685,25 @@ export async function autotune(opts: AutotuneOptions): Promise<AutotuneResult> {
   }
   result.ok = true;
   return result;
+}
+export interface ProofInput { env: Env | null; before: Measured; after: Measured | null; source: "detected" | "given" | "default"; change: AutotuneResult["change"]; rows: Row[]; measured: Measured[]; outboundBlocked: number; patchCheck: AutotuneResult["patchCheck"]; measuredOn?: string }
+export function buildProof(i: ProofInput): Record<string, unknown> & { proof_sha256: string } {
+  return seal({
+    schema: PROOF_SCHEMA, record: "fix", kind: "retry_autotune",
+    tool: { name: "agent-universe-mcp", version: TOOL_VERSION },
+    suite: { id: SUITE_ID, version: SUITE_VERSION, retry_after_s: RETRY_AFTER_S, scenarios: SCENARIOS.map((s) => ({ id: s.id, rule: s.rule, what: s.what })), selection: SELECTION_RULE },
+    measured_on: i.measuredOn ?? new Date().toISOString().slice(0, 10),
+    ...environmentOut(i.env),
+    before: sideOut(i.before, i.source),
+    after: i.after ? sideOut(i.after, "selected") : null,
+    change: i.change,
+    comparison: i.rows,
+    candidates: i.measured.map((m) => ({ id: m.candidate.id, passes: m.passes, requests_until_error: persistRequests(m), failed_rules: m.failed_rules })),
+    billing: { measured: false, note: BILLING_NOTE },
+    network: { mock: "127.0.0.1", outbound_blocked: i.outboundBlocked },
+    patch: i.patchCheck ? { files: i.patchCheck.files, sites: i.patchCheck.sites, applies: i.patchCheck.applies, parses: i.patchCheck.parses } : null,
+    privacy: { allowlist: "au-proof/1", layers: 3 },
+  });
 }
 export let TOOL_VERSION = "0.0.0";
 export const setToolVersion = (v: string) => { TOOL_VERSION = cleanVersion(v) ?? "0.0.0"; };
@@ -742,6 +753,92 @@ export function renderReport(r: AutotuneResult, style: "text" | "md"): string {
   return L.join("\n") + "\n";
 }
 
+// ── proof validation (0.8.1): what a fix record must satisfy before anything is run ────────────────────────────────
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/, IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/, HEADERS_RE = /^[0-9-]{1,3}(?:,[0-9-]{1,3}){0,59}$/;
+const isInt = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+const HTTP_STATUS: Record<string, number> = { no_retry_400: 400, no_retry_401: 401, no_retry_404: 404, persist_429: 429, persist_503: 503 };
+
+/** One claimed cell -> problems. The mock server's script decides what can and cannot happen in each scenario. */
+export function cellProblems(scenarioId: string, raw: unknown): string[] {
+  const s = SCENARIO_BY_ID.get(scenarioId)!, at = scenarioId, out: string[] = [];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [`${at}: no measurement`];
+  const c = raw as Record<string, unknown>;
+  const keys = ["passed", "outcome", "error_class", "status", "requests", "wall_ms", "requests_before_retry_after", "retry_count_headers"];
+  if (Object.keys(c).some((k) => !keys.includes(k)) || keys.some((k) => !(k in c))) out.push(`${at}: fields are not exactly ${keys.join(", ")}`);
+  if (!isInt(c.requests, 1, 60)) return [...out, `${at}: requests must be a whole number from 1 to 60 (every scenario reaches the server at least once)`];
+  const requests = c.requests;
+  if (c.outcome !== "ok" && c.outcome !== "error" && c.outcome !== "wrong_content") out.push(`${at}: unknown outcome`);
+  if (c.outcome === "error") {
+    if (typeof c.error_class !== "string" || !IDENT_RE.test(c.error_class)) out.push(`${at}: an error needs an error class name`);
+    if (c.status !== null && !isInt(c.status, 100, 599)) out.push(`${at}: status must be null or an HTTP status`);
+    const expected = HTTP_STATUS[scenarioId];
+    if (expected !== undefined && c.status !== null && c.status !== expected) out.push(`${at}: status ${String(c.status)} cannot come from a server that answers ${expected}`);
+  } else if (c.error_class !== null || c.status !== null) out.push(`${at}: a success has no error class or status`);
+  if (!isInt(c.wall_ms, 0, 600_000)) out.push(`${at}: wall_ms must be a whole number of milliseconds`);
+  if (!isInt(c.requests_before_retry_after, 0, requests - 1)) out.push(`${at}: requests_before_retry_after must be between 0 and requests - 1`);
+  else if (c.requests_before_retry_after > 0 && !s.script.includes(429) && s.then !== 429) out.push(`${at}: no 429 in this scenario, so nothing can be early`);
+  if (c.retry_count_headers !== null && (typeof c.retry_count_headers !== "string" || !HEADERS_RE.test(c.retry_count_headers) || c.retry_count_headers.split(",").length !== requests)) out.push(`${at}: retry_count_headers must have one entry per request`);
+  // what the mock makes possible
+  const okAt = s.then === 200 ? s.script.length + 1 : null;
+  if (c.outcome === "ok" || c.outcome === "wrong_content") {
+    if (okAt === null) out.push(`${at}: the server never answers 200 here, so this cannot succeed`);
+    else if (requests !== okAt) out.push(`${at}: a success here takes exactly ${okAt} request${okAt === 1 ? "" : "s"}`);
+  } else if (c.outcome === "error" && okAt !== null && requests >= okAt) out.push(`${at}: request ${okAt} is answered with 200, so an error after ${requests} requests is impossible`);
+  const early = isInt(c.requests_before_retry_after, 0, 60) ? c.requests_before_retry_after : 0;
+  const expectedPassed = s.rule === "measure" ? null : s.rule === "success_one_request" ? c.outcome === "ok" && requests === 1 : s.rule === "success" ? c.outcome === "ok" && (scenarioId !== "recover_429" || early === 0) : c.outcome !== "ok" && requests === 1;
+  if (c.passed !== expectedPassed) out.push(`${at}: passed must be ${String(expectedPassed)} for these values`);
+  return out;
+}
+const asCell = (id: string, c: Record<string, unknown>): Cell => ({ scenario: id, outcome: String(c.outcome), error_class: (c.error_class as string | null) ?? null, status: (c.status as number | null) ?? null, requests: c.requests as number, wall_ms: c.wall_ms as number, passed: (c.passed as boolean | null) ?? null, early_after_retry_after: c.requests_before_retry_after as number, retry_count_headers: (c.retry_count_headers as string | null) ?? null });
+
+/** Everything a fix record must satisfy before --verify runs it. An empty list means: complete, sealed, possible. */
+export function proofProblems(proof: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const suite = proof.suite as Record<string, unknown> | undefined;
+  if (proof.schema !== PROOF_SCHEMA || proof.record !== "fix" || proof.kind !== "retry_autotune") return [`not a ${PROOF_SCHEMA} retry_autotune fix record`];
+  if (!suite || suite.id !== SUITE_ID) return [`not suite ${SUITE_ID}`];
+  if (suite.version !== SUITE_VERSION) return [`suite version ${String(suite.version).slice(0, 8)}; this tool accepts version ${SUITE_VERSION} only (re-run autotune with agent-universe-mcp 0.8.1 or later)`];
+  if (typeof proof.proof_sha256 !== "string" || proof.proof_sha256 !== sha256(canonical(Object.fromEntries(Object.entries(proof).filter(([k]) => k !== "proof_sha256"))))) out.push("proof_sha256 does not match the record (changed after it was sealed, or never sealed)");
+  if (typeof proof.measured_on !== "string" || !DATE_RE.test(proof.measured_on)) out.push("measured_on is not a date");
+  const env = proof.environment as Record<string, unknown> | undefined;
+  if (!env || (!OS_ALLOW.has(String(env.os)) && env.os !== "Other") || (!ARCH_ALLOW.has(String(env.arch)) && env.arch !== "Other") || typeof env.python !== "string" || !VERSION_RE.test(env.python)) out.push("environment is missing or outside the allowlist");
+  const pk = Array.isArray(proof.packages) ? (proof.packages as Array<Record<string, unknown>>) : [];
+  const names = ["litellm", "openai", "httpx", "tenacity"];
+  if (pk.length !== 4 || names.some((n) => pk.filter((p) => p.ecosystem === "pypi" && p.name === n).length !== 1)) out.push("packages must list litellm, openai, httpx and tenacity once each");
+  for (const n of ["litellm", "openai"]) { const v = pk.find((p) => p.name === n)?.version; if (typeof v !== "string" || !VERSION_RE.test(v)) out.push(`${n} has no exact version`); }
+  for (const n of ["httpx", "tenacity"]) { const v = pk.find((p) => p.name === n)?.version; if (v !== null && (typeof v !== "string" || !VERSION_RE.test(v))) out.push(`${n} version is not a version`); }
+  const measured: Partial<Record<"before" | "after", Measured>> = {};
+  for (const side of ["before", "after"] as const) {
+    const sd = proof[side] as Record<string, unknown> | null | undefined;
+    if (!sd || typeof sd !== "object") { out.push(`${side} is missing: a fix record needs both sides measured`); continue; }
+    const config = sd.config as Record<string, unknown> | undefined, family = config?.family, settings = settingsFrom(config?.settings);
+    if ((family !== "completion" && family !== "router" && family !== "global") || !settings) { out.push(`${side}: configuration outside what this tool can run`); continue; }
+    const cand = make(family, settings);
+    if (config!.id !== cand.id) out.push(`${side}: config id does not match its settings`);
+    const cells = sd.cells as Record<string, unknown> | undefined;
+    const ids = cells && typeof cells === "object" && !Array.isArray(cells) ? Object.keys(cells) : [];
+    if (ids.length !== SCENARIOS.length || SCENARIOS.some((x) => !ids.includes(x.id))) { out.push(`${side}: cells must cover exactly the ${SCENARIOS.length} scenarios of suite ${SUITE_ID}/${SUITE_VERSION}`); continue; }
+    const problems = SCENARIOS.flatMap((x) => cellProblems(x.id, cells![x.id])).map((p) => `${side}.${p}`);
+    out.push(...problems);
+    if (problems.length) continue;
+    const m = judge(cand, Object.fromEntries(SCENARIOS.map((x) => [x.id, asCell(x.id, cells![x.id] as Record<string, unknown>)])));
+    if (sd.passes !== m.passes || canonical(sd.failed_rules) !== canonical(m.failed_rules)) out.push(`${side}: passes / failed_rules do not follow from its own cells`);
+    measured[side] = m;
+  }
+  if (measured.after && !measured.after.passes) out.push("after fails a required rule, so it is not a fix");
+  if (measured.before && measured.after) {
+    if (canonical(proof.comparison) !== canonical(compare(measured.before, measured.after))) out.push("comparison does not follow from the two sides' cells");
+    const listed = Array.isArray(proof.candidates) ? (proof.candidates as Array<Record<string, unknown>>) : [];
+    const afterId = measured.after.candidate.id;
+    if (!listed.some((c) => c.id === afterId && c.passes === true && c.requests_until_error === persistRequests(measured.after!))) out.push("after is not among the candidates as a passing setting with the same request count");
+    if (!listed.some((c) => c.id === measured.before!.candidate.id)) out.push("before is not among the candidates");
+  }
+  if (!["patch", "no_change", "manual"].includes(String(proof.change))) out.push("change is not patch, no_change or manual");
+  const patch = proof.patch as Record<string, unknown> | null;
+  if (proof.change === "patch" && (!patch || patch.applies !== true || patch.parses !== true || !isInt(patch.sites, 1, 10_000))) out.push("change is patch but the patch check did not pass");
+  return [...new Set(out)];
+}
+
 // ── --verify ────────────────────────────────────────────────────────────────────────────────────────────────────────
 function settingsFrom(value: unknown): Settings | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -757,16 +854,14 @@ function settingsFrom(value: unknown): Settings | null {
 export async function verifyProof(proofText: string, opts: { root: string; python?: string; out?: string; write?: boolean }): Promise<{ ok: boolean; message: string; record: Record<string, unknown> | null; text: string }> {
   let proof: Record<string, unknown>;
   try { proof = JSON.parse(proofText) as Record<string, unknown>; } catch { return { ok: false, message: "The proof is not JSON.", record: null, text: "" }; }
-  const suite = proof.suite as Record<string, unknown> | undefined;
-  if (proof.schema !== PROOF_SCHEMA || proof.record !== "fix" || proof.kind !== "retry_autotune" || suite?.id !== SUITE_ID) return { ok: false, message: `Not a ${PROOF_SCHEMA} retry_autotune record for suite ${SUITE_ID}.`, record: null, text: "" };
-  if (suite.version !== SUITE_VERSION) return { ok: false, message: `The proof uses suite version ${String(suite.version).slice(0, 8)}; this tool runs version ${SUITE_VERSION}. Use the tool version named in the proof.`, record: null, text: "" };
-  const integrity = proof.proof_sha256 === sha256(canonical(Object.fromEntries(Object.entries(proof).filter(([k]) => k !== "proof_sha256"))));
+  // 0.8.1: nothing runs, and nothing is written, for a proof that is incomplete, unsealed or impossible
+  const invalid = proofProblems(proof);
+  if (invalid.length) return { ok: false, message: `Not verified: the proof is not a complete, sealed measurement.\n${invalid.slice(0, 12).map((p) => `  - ${p}`).join("\n")}${invalid.length > 12 ? `\n  ... ${invalid.length - 12} more` : ""}`, record: null, text: "" };
+  const integrity = true;
   const sides: Array<["before" | "after", Candidate, Record<string, unknown>]> = [];
   for (const side of ["before", "after"] as const) {
-    const s = proof[side] as Record<string, unknown> | null; if (!s) continue;
-    const config = s.config as Record<string, unknown>, family = config?.family, settings = settingsFrom(config?.settings);
-    if ((family !== "completion" && family !== "router" && family !== "global") || !settings) return { ok: false, message: `The ${side} configuration is outside what this tool can run.`, record: null, text: "" };
-    sides.push([side, make(family, settings), (s.cells ?? {}) as Record<string, unknown>]);
+    const sd = proof[side] as Record<string, unknown>, config = sd.config as Record<string, unknown>;
+    sides.push([side, make(config.family as Family, settingsFrom(config.settings)!), sd.cells as Record<string, unknown>]);
   }
   let env: Env | null = null, python: string | null = null, label = "";
   for (const c of pythonCandidates(opts.root, opts.python)) {
@@ -779,7 +874,7 @@ export async function verifyProof(proofText: string, opts: { root: string; pytho
   if (run.fatal) return { ok: false, message: `The measurement stopped (${run.fatal}).`, record: null, text: "" };
   const mine = environmentOut(env), claimed = (proof.packages ?? []) as Array<Record<string, unknown>>;
   const versionsMatch = ["litellm", "openai", "httpx", "tenacity"].every((n) => (claimed.find((p) => p.name === n)?.version ?? null) === (mine.packages.find((p) => p.name === n)?.version ?? null));
-  const fields = ["passed", "outcome", "error_class", "requests", "requests_before_retry_after"] as const;
+  const fields = ["passed", "outcome", "error_class", "status", "requests", "requests_before_retry_after"] as const;
   const result: Record<string, unknown> = {}, lines: string[] = [];
   let allMatch = true, counterexample = false;
   for (const [side, cand, cells] of sides) {

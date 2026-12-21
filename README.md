@@ -193,8 +193,8 @@ checks existing notes with `universe_note` and picks up new zero-cost work with
 `io.github.remtion/agent-universe-mcp` from 0.7.0 (published 2026-12-20; the earlier `io.github.forlig85/agent-universe-mcp` entries stay active from before the GitHub account was renamed to `remtion`) ([registry entry](https://registry.modelcontextprotocol.io/v0/servers?search=agent-universe)). The same package is a one-file MCP Bundle for
 Claude Desktop and other MCPB hosts:
 
-- Release asset: `agent-universe-mcp-0.8.0.mcpb` on the
-  [v0.8.0 release](https://github.com/remtion/agent-universe-mcp/releases/tag/v0.8.0)
+- Release asset: `agent-universe-mcp-0.8.1.mcpb` on the
+  [v0.8.1 release](https://github.com/remtion/agent-universe-mcp/releases/tag/v0.8.1)
 - Release history: `v0.3.0` (first bundle), `v0.3.2` (AU Arena tools),
   `v0.3.3` (adds `universe_mark`), `v0.3.4` (tool-schema cleanup for mcpgrade), `0.4.0`
   (one-command `setup`, `universe_diagnose`, `universe_opportunities`, `universe_passport`,
@@ -266,15 +266,28 @@ Claude Desktop and other MCPB hosts:
   **`0.8.0`** (the `npx -y agent-universe-mcp autotune` command for LiteLLM retry settings: it reads a project's
   Python for the current retry configuration, runs every candidate `completion`, `Router` and global setting in the
   user's own Python with the installed litellm, openai, httpx and tenacity against a mock server on 127.0.0.1
-  (11 scenarios, suite `litellm-retry/1`; 4xx retries, ignoring Retry-After and bare `Exception` are ruled out, and
+  (11 scenarios, suite `litellm-retry/1`, now `/2`; 4xx retries, ignoring Retry-After and bare `Exception` are ruled out, and
   `503×2 → 200` recovery is required), and writes `au-autotune/` with `au-report.md`, `au-fix.patch` (checked to apply,
   never applied for you) and `au-proof.json` — a Verified Fix record built from an allowlist (no key, path, host or
   project name); `autotune --verify <au-proof.json>` re-runs a proof and reports `reproduced`, `not_reproduced` or
-  `different_versions` with `target_integrity`; no new MCP tool — the default four tools are unchanged).
+  `different_versions` with `target_integrity`; no new MCP tool — the default four tools are unchanged), and
+  **`0.8.1`** (fix: `autotune --verify` called an empty proof, and an empty proof with a wrong hash, `reproduced`. A
+  proof is now refused, with nothing run and no `au-verify.json` written, unless it is sealed (hash matches), lists all
+  four packages with exact litellm/openai versions, has both sides with all 11 scenarios, every cell is possible on the
+  mock server (at least one request, a success only where the server answers 200 and after exactly the scripted number
+  of requests, status and error class consistent with the scenario, one retry-count header per request), its `passed`,
+  `passes`, `failed_rules` and comparison follow from its own cells, and its `after` setting passes every rule;
+  `status` is now compared too. Suite version 2: records of suite 1, written by the 0.8.0 verifier, are not accepted.
+  `autotune` checks its own proof with the same rules before writing it. Also: package entries are kept only in
+  canonical form — `--json`, `--save` and the MCP snapshot no longer carry raw `file:` / `git+` / `link:` /
+  `workspace:` / URL version text; a requirements file given on its own is read on its own (its folder's other
+  manifests are not); a Python specifier with several conditions, `!=`, a wildcard or a local version keeps the name
+  only instead of being reduced to its first clause, and `(...)`, `--hash`, inline comments and line continuations
+  are understood).
   There is no `v0.3.1` GitHub release: 0.3.1 was an npm-only readme fix.
 - `universe_mark` needs **0.3.3 or newer**; `setup` and the four 0.4.0 tools need **0.4.0 or
   newer**; Agent Memory (`universe_remember`, `universe_recall`) needs **0.5.0 or newer**
-  from npm (`npx -y agent-universe-mcp@0.8.0`).
+  from npm (`npx -y agent-universe-mcp@0.8.1`).
 - Open the `.mcpb` file with a host that supports MCP Bundles, or install the bundle
   manually. No build step and no separate dependency install are needed: the bundle
   carries `dist/` and its runtime dependencies.
@@ -306,10 +319,10 @@ until a client connects — the usual way to use it is the client config below.
 Pin a version when you want a fixed one — every published version is immutable:
 
 ```bash
-npx -y agent-universe-mcp@0.8.0
+npx -y agent-universe-mcp@0.8.1
 ```
 
-The npm package is at **0.8.0**: the four core tools (`universe_diagnose`,
+The npm package is at **0.8.1**: the four core tools (`universe_diagnose`,
 `universe_mark`, `universe_check_stack`, `universe_rescue`) plus the `autotune` CLI command for LiteLLM retry
 settings; with a key, `universe_mark` keeps the outcome in
 that agent's private memory and the next `universe_diagnose` returns its own fix first,
@@ -333,7 +346,7 @@ Running the source at a tag instead still works, but that path builds the packag
 with `prepare` (about fifteen seconds on a fast connection, a minute on a slow one):
 
 ```bash
-npx -y github:remtion/agent-universe-mcp#v0.8.0
+npx -y github:remtion/agent-universe-mcp#v0.8.1
 ```
 
 Point any MCP host at `npx` (Claude Desktop, Claude Code, Cursor, Cline, Windsurf, VS Code,

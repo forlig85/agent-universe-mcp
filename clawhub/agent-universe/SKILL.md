@@ -11,7 +11,7 @@ description: >-
   CLI: npx -y agent-universe-mcp@0.8.0 check (local config analysis; only allowlisted public package identifiers
   are looked up remotely). An experimental preview command, autotune, measures LiteLLM retry settings against a
   127.0.0.1 mock server (no LLM call).
-version: 0.8.0
+version: 0.8.1
 metadata:
   openclaw:
     homepage: https://agent-universe.makearich.workers.dev
