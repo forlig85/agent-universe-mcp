@@ -22,7 +22,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, sta
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { globalConfigFiles, mergeStacks, readLocalStack, readStackFile, specName, splitNpmSpec, type LocalStack, type StackServer } from "./stack.js";
+import { globalConfigFiles, mergeStacks, parsePackageSpec, readLocalStack, readStackFile, splitNpmSpec, type LocalStack, type StackServer, type VersionKind } from "./stack.js";
 import {
   SETUP_USAGE,
   defaultSetupOptions,
@@ -33,14 +33,14 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.7.1";
+const VERSION = "0.7.2";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
 const REQUEST_TIMEOUT_MS = 20_000;
 
 /**
- * 38th round: the default tool list is three tools — diagnose an error, report
+ * 38th round: the default tool list is a small core — diagnose an error, report
  * whether a note held, ask the log an open question. Everything else (register,
  * contribute, arena, tickets, passport, opportunities, memory, ...) is listed only
  * when AU_FULL_TOOLS=1 is set in the server environment, so a host that mounts
@@ -1217,12 +1217,14 @@ async function runCheckStack(input: Json, extraStacks: LocalStack[] = []): Promi
   const servers: StackServer[] = [...local.servers];
   for (const spec of named) {
     const parsed = splitNpmSpec(spec);
-    servers.push(parsed ? { label: parsed.name, package: parsed.name, version: parsed.version } : { label: spec.slice(0, 80), package: null, version: null });
+    servers.push(parsed ? { label: parsed.name, package: parsed.name, version: parsed.version, versionKind: parsed.versionKind } : { label: "unrecognized server spec", package: null, version: null, versionKind: "invalid" });
   }
   const packages = [...new Set([...local.packages, ...explicit])];
   const beforeInput = input.before && typeof input.before === "object" && !Array.isArray(input.before) ? (input.before as Json) : null;
   const before: StackSnapshot | null = beforeInput ? { packages: stackStrings(beforeInput.packages), mcp_servers: stackStrings(beforeInput.mcp_servers) } : null;
-  const snapshot: StackSnapshot = { packages, mcp_servers: servers.filter((s) => s.package).map(serverSpec) };
+  // Servers whose version spec was not a plain pinned version are not carried in the snapshot (0.7.2); the snapshot is
+  // local, but keeping it to canonical identifiers means a later --before cannot send anything else either.
+  const snapshot: StackSnapshot = { packages, mcp_servers: servers.filter((s) => s.package && s.versionKind !== "invalid").map(serverSpec) };
   if (!packages.length && !servers.length && !before) {
     return {
       payload: { read_files: local.files },
@@ -1237,15 +1239,59 @@ async function runCheckStack(input: Json, extraStacks: LocalStack[] = []): Promi
     throw error;
   }
   const measuredServers = new Set(Object.keys((listing.mcp_servers_measured ?? {}) as Json));
-  const measuredPackages = new Set(Array.isArray(listing.sdk_packages_measured) ? (listing.sdk_packages_measured as Json[]).map((row) => text(row.name)) : []);
+  const sdkRows = Array.isArray(listing.sdk_packages_measured) ? (listing.sdk_packages_measured as Json[]) : [];
+  const measuredPackages = new Set(sdkRows.map((row) => text(row.name)));
+  // 0.7.2: only an exact (ecosystem, name) pair that exists in the public measured catalog can be sent.
+  const measuredPairs = new Set<string>();
+  for (const row of sdkRows) {
+    const eco = text(row.ecosystem), name = text(row.name);
+    if ((eco === "npm" || eco === "pypi") && name) measuredPairs.add(`${eco}:${name}`);
+  }
   const templates = (listing.next_action_templates ?? {}) as Json;
-  const publicPackages = (specs: string[]) => specs.filter((spec) => measuredPackages.has(specName(spec)));
-  const publicServers = (specs: string[]) => specs.filter((spec) => measuredServers.has(splitNpmSpec(spec)?.name ?? ""));
-  const sendPackages = publicPackages(snapshot.packages);
-  const sendServers = publicServers(snapshot.mcp_servers);
+  const heldNotes = new Set<string>();
+  // Canonical, re-built identifier (never the raw input string) for a package entry, or null when held.
+  const publicPackage = (spec: string): string | null => {
+    const parsed = parsePackageSpec(spec);
+    if (!parsed) {
+      heldNotes.add("a package version spec was not an ecosystem:name@version identifier — held locally, not sent");
+      return null;
+    }
+    const pair = `${parsed.ecosystem}:${parsed.name}`;
+    if (!measuredPairs.has(pair)) return null;
+    if (parsed.versionKind === "invalid") {
+      heldNotes.add(`${pair} (version spec is not a plain pinned or simple range version) — version held locally, not sent`);
+      return null;
+    }
+    if (parsed.versionKind === "pinned") return parsed.ecosystem === "npm" ? `npm:${parsed.name}@${parsed.versionSpec}` : `pypi:${parsed.name}==${parsed.versionSpec}`;
+    if (parsed.versionKind === "range") return parsed.ecosystem === "npm" ? `npm:${parsed.name}@${parsed.versionSpec}` : `pypi:${parsed.name}${parsed.versionSpec}`;
+    return parsed.ecosystem === "npm" ? `npm:${parsed.name}` : `pypi:${parsed.name}`;
+  };
+  // Canonical identifier for an MCP server entry; ranges become an unpinned name only, invalid versions are held.
+  const publicServer = (name: string, kind: VersionKind | undefined, version: string | null): string | null => {
+    if (!measuredServers.has(name)) return null;
+    if (kind === "invalid") {
+      heldNotes.add(`${name} (MCP server version spec is not a plain pinned version) — held locally, not sent`);
+      return null;
+    }
+    if (kind === "range") {
+      heldNotes.add(`${name} (MCP server version is a range) — version withheld, name sent unpinned`);
+      return name;
+    }
+    if (kind === "pinned" && version) return `${name}@${version}`;
+    return name;
+  };
+  const publicServerString = (spec: string): string | null => {
+    const parsed = splitNpmSpec(spec);
+    if (!parsed) return null;
+    return publicServer(parsed.name, parsed.versionKind, parsed.version);
+  };
+  const sendPackages = snapshot.packages.map(publicPackage).filter((x): x is string => x !== null);
+  const sendServers = servers.filter((s) => s.package).map((s) => publicServer(s.package as string, s.versionKind ?? (s.version ? "pinned" : "none"), s.version)).filter((x): x is string => x !== null);
   const keptLocal = servers.filter((s) => !s.package || !measuredServers.has(s.package));
+  const beforePackages = before ? before.packages.map(publicPackage).filter((x): x is string => x !== null) : [];
+  const beforeServers = before ? before.mcp_servers.map(publicServerString).filter((x): x is string => x !== null) : [];
   const body: Json = before
-    ? { before: { packages: publicPackages(before.packages), mcp_servers: publicServers(before.mcp_servers) }, after: { packages: sendPackages, mcp_servers: sendServers } }
+    ? { before: { packages: beforePackages, mcp_servers: beforeServers }, after: { packages: sendPackages, mcp_servers: sendServers } }
     : { packages: sendPackages, mcp_servers: sendServers };
   if (input.detail === "full") body.detail = "full";
   const sentCount = before ? (body.before as Json).packages as string[] : [];
@@ -1324,12 +1370,14 @@ async function runCheckStack(input: Json, extraStacks: LocalStack[] = []): Promi
       lines.push(...actionLines(item.next_actions, "    "));
     }
   }
+  const heldLocal = [...heldNotes];
+  if (heldLocal.length) lines.push("", "Held locally (not sent):", ...heldLocal.map((note) => `  ${note}`));
   lines.push(
     "",
     `Read: ${local.files.length ? local.files.join(", ") : "arguments only"}. Sent: ${sendPackages.length} package name(s) with version and ${sendServers.length} MCP server name(s) that are in the public measured list${before ? " (and the same for the before side)" : ""}. No file content, env value, key or path was sent.`,
     before ? "" : "To compare after a change: call again with before set to the `snapshot` of this result.",
   );
-  return { payload: { ...result, snapshot, read_files: local.files, not_sent_servers: keptLocal.map((s) => s.label) }, text: lines.filter((line, index, all) => line !== "" || all[index - 1] !== "").join("\n").trimEnd() };
+  return { payload: { ...result, snapshot, read_files: local.files, not_sent_servers: keptLocal.map((s) => s.label), held_local: heldLocal }, text: lines.filter((line, index, all) => line !== "" || all[index - 1] !== "").join("\n").trimEnd() };
 }
 
 const CHECK_USAGE = `agent-universe-mcp check — what your MCP servers cost in context, and measured pitfalls of your AI SDK versions
@@ -1381,7 +1429,7 @@ const server = new Server(
 );
 
 /**
- * Descriptions for the default three-tool list. They state when to call the tool
+ * Descriptions for the default four-tool list. They state when to call the tool
  * and name no tool that is hidden in this mode.
  */
 const CORE_DESCRIPTIONS: Record<(typeof CORE_TOOL_NAMES)[number], string> = {

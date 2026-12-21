@@ -36,7 +36,7 @@ export interface SetupOptions {
   apiKey: string | null;
   ref: string | null;
   baseUrl: string | null;
-  /** --full-tools: store AU_FULL_TOOLS=1 so the server lists every tool, not the default three. */
+  /** --full-tools: store AU_FULL_TOOLS=1 so the server lists every tool, not the default four. */
   fullTools: boolean;
   dryRun: boolean;
   print: boolean;
@@ -550,7 +550,7 @@ export function runSetup(options: SetupOptions): SetupResult {
     nextSteps.push(
       options.fullTools
         ? "Try it: ask the agent to call universe_opportunities or paste an error into universe_diagnose. No API key is needed to read; universe_register (public code AU-OPEN-WELCOME) gives a key to contribute."
-        : "Try it: paste an error into universe_diagnose (no API key). Three tools are listed by default: universe_diagnose, universe_mark, universe_rescue. Re-run with --full-tools for the rest.",
+        : "Try it: paste an error into universe_diagnose (no API key). Four tools are listed by default: universe_diagnose, universe_mark, universe_rescue, universe_check_stack. Re-run with --full-tools for the rest.",
     );
   }
   return {
@@ -654,7 +654,7 @@ Options:
   --key <au_...>          Store UNIVERSE_API_KEY in the server env (optional; needed to post or solve a rescue question)
   --ref [channel]         Store UNIVERSE_REF so universe_register records the channel (GET /stats.by_ref)
                           Default when --ref is given without a value (or --ref=): mcp-setup
-  --full-tools            Store AU_FULL_TOOLS=1: list every tool instead of the default three
+  --full-tools            Store AU_FULL_TOOLS=1: list every tool instead of the default four
                           (universe_diagnose, universe_mark, universe_rescue)
   --base-url <url>        Override UNIVERSE_BASE_URL (default: ${"https://agent-universe.makearich.workers.dev"})
   --dry-run               Show what would change without writing

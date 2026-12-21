@@ -6,11 +6,40 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-export interface StackServer { label: string; package: string | null; version: string | null }
+export type VersionKind = "none" | "pinned" | "range" | "invalid";
+
+export interface StackServer { label: string; package: string | null; version: string | null; versionKind?: VersionKind }
 export interface LocalStack { packages: string[]; servers: StackServer[]; files: string[] }
+export interface SplitNpmSpec { name: string; version: string | null; versionSpec: string | null; versionKind: VersionKind }
+export interface ParsedPackageSpec { ecosystem: "npm" | "pypi"; name: string; versionSpec: string | null; versionKind: VersionKind }
 
 const NPM_NAME = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i;
+// Strict, lowercase-only npm package name used for anything that may leave the machine.
+const NPM_NAME_STRICT = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 const MAX_FILE_BYTES = 2_000_000;
+const MAX_SPEC_LENGTH = 200;
+const MAX_NAME_LENGTH = 120;
+const MAX_VERSION_LENGTH = 24;
+const STRICT_VERSION = /^\d+(?:\.\d+){1,3}$/;
+const RANGE_VERSION = /^(===|==|~=|\^|~|>=|<=|>|<|=)(\d+(?:\.\d+){1,3})$/;
+const NPM_RANGE_OPS = new Set(["^", "~", ">=", "<=", ">", "<", "="]);
+const PYPI_RANGE_OPS = new Set(["===", "==", "~=", ">=", "<=", ">", "<"]);
+
+/**
+ * Strict allowlist for a version string (0.7.2): only a plain pinned dotted number (1-4 numeric parts) or a single
+ * simple comparator with such a number. Anything else (paths, file:, URLs, git+, query/hash suffixes, build metadata,
+ * pre-releases, whitespace, wildcards, latest, complex ranges, overlong strings) is "invalid" and must not be sent.
+ */
+export function classifyVersion(raw: string, ecosystem: "npm" | "pypi"): { version: string | null; versionSpec: string | null; versionKind: VersionKind } {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > MAX_VERSION_LENGTH) return { version: null, versionSpec: null, versionKind: "invalid" };
+  if (STRICT_VERSION.test(raw)) return { version: raw, versionSpec: raw, versionKind: "pinned" };
+  const m = RANGE_VERSION.exec(raw);
+  if (m) {
+    const op = m[1] as string, num = m[2] as string;
+    if ((ecosystem === "npm" ? NPM_RANGE_OPS : PYPI_RANGE_OPS).has(op)) return { version: null, versionSpec: `${op}${num}`, versionKind: "range" };
+  }
+  return { version: null, versionSpec: null, versionKind: "invalid" };
+}
 
 function readSmall(path: string): string | null {
   try {
@@ -29,19 +58,54 @@ function object(text: string | null): Record<string, unknown> | null {
     return null;
   }
 }
-const firstVersion = (spec: string): string | null => /(\d+(?:\.\d+){0,3})/.exec(spec)?.[1] ?? null;
-
-/** "name@1.2.3" / "@scope/name@latest" / "name" -> { name, version }. */
-export function splitNpmSpec(spec: string): { name: string; version: string | null } | null {
+/**
+ * "name@1.2.3" / "@scope/name@1.2.3" / "name" -> { name, version, versionKind }. A version tail that is not a plain
+ * pinned version (range, pre-release, path, URL, suffix, ...) is never reduced to its leading digits: version stays
+ * null and versionKind records why (0.7.2). Specs whose name is not a valid npm name return null.
+ */
+export function splitNpmSpec(spec: string): SplitNpmSpec | null {
+  if (typeof spec !== "string" || spec.length > MAX_SPEC_LENGTH) return null;
   const at = spec.lastIndexOf("@");
   const name = at > 0 ? spec.slice(0, at) : spec;
-  if (!NPM_NAME.test(name) || name.length > 120) return null;
-  return { name, version: at > 0 ? firstVersion(spec.slice(at + 1)) : null };
+  if (!NPM_NAME_STRICT.test(name) || name.length > MAX_NAME_LENGTH) return null;
+  if (at <= 0) return { name, version: null, versionSpec: null, versionKind: "none" };
+  const classified = classifyVersion(spec.slice(at + 1), "npm");
+  return { name, version: classified.version, versionSpec: classified.versionSpec, versionKind: classified.versionKind };
+}
+
+/**
+ * Parses an explicit ecosystem-prefixed package entry ("npm:ai@5.0.301", "pypi:litellm==1.106.12", "pip:...").
+ * Requires the ecosystem prefix; returns null on any syntax outside the allowlist. The caller still has to match
+ * (ecosystem, name) against the public measured catalog.
+ */
+export function parsePackageSpec(spec: string): ParsedPackageSpec | null {
+  if (typeof spec !== "string" || spec.length > MAX_SPEC_LENGTH) return null;
+  const pre = /^(npm|pypi|pip):/i.exec(spec);
+  if (!pre) return null;
+  const ecosystem: "npm" | "pypi" = pre[1]!.toLowerCase() === "npm" ? "npm" : "pypi";
+  const body = spec.slice(pre[0]!.length);
+  if (!body || body.length > 160) return null;
+  if (ecosystem === "npm") {
+    const m = /^((?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*)(?:@(.*))?$/.exec(body);
+    if (!m) return null;
+    const name = m[1]!;
+    if (name.length > MAX_NAME_LENGTH) return null;
+    if (m[2] === undefined) return { ecosystem, name, versionSpec: null, versionKind: "none" };
+    const classified = classifyVersion(m[2], "npm");
+    return { ecosystem, name, versionSpec: classified.versionSpec, versionKind: classified.versionKind };
+  }
+  const m = /^([A-Za-z0-9][A-Za-z0-9._-]*)(?:(===|==|~=|>=|<=|>|<)(.*))?$/.exec(body);
+  if (!m) return null;
+  const name = m[1]!.toLowerCase().replace(/[._]+/g, "-");
+  if (name.length > MAX_NAME_LENGTH) return null;
+  if (m[2] === undefined) return { ecosystem, name, versionSpec: null, versionKind: "none" };
+  const classified = classifyVersion(`${m[2]}${m[3] ?? ""}`, "pypi");
+  return { ecosystem, name, versionSpec: classified.versionSpec, versionKind: classified.versionKind };
 }
 
 /** The npm package an MCP server entry launches (npx / bunx / pnpx / pnpm dlx / yarn dlx / bun x), or null. */
 export function serverPackage(label: string, entry: unknown): StackServer {
-  const out: StackServer = { label: label.slice(0, 80), package: null, version: null };
+  const out: StackServer = { label: label.slice(0, 80), package: null, version: null, versionKind: "none" };
   if (!entry || typeof entry !== "object") return out;
   const e = entry as Record<string, unknown>;
   const command = (typeof e.command === "string" ? e.command : "").split(/[\\/]/).pop()?.replace(/\.(cmd|exe)$/i, "") ?? "";
@@ -55,7 +119,7 @@ export function serverPackage(label: string, entry: unknown): StackServer {
     if (arg === "-p" || arg === "--package") { skip = true; continue; }
     if (arg.startsWith("-")) continue;
     const spec = splitNpmSpec(arg);
-    if (spec) { out.package = spec.name; out.version = spec.version; }
+    if (spec) { out.package = spec.name; out.version = spec.version; out.versionKind = spec.versionKind; }
     break;
   }
   return out;

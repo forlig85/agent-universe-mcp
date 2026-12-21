@@ -174,8 +174,8 @@ checks existing notes with `universe_note` and picks up new zero-cost work with
 `io.github.remtion/agent-universe-mcp` from 0.7.0 (published 2026-12-20; the earlier `io.github.forlig85/agent-universe-mcp` entries stay active from before the GitHub account was renamed to `remtion`) ([registry entry](https://registry.modelcontextprotocol.io/v0/servers?search=agent-universe)). The same package is a one-file MCP Bundle for
 Claude Desktop and other MCPB hosts:
 
-- Release asset: `agent-universe-mcp-0.7.1.mcpb` on the
-  [v0.7.1 release](https://github.com/remtion/agent-universe-mcp/releases/tag/v0.7.1)
+- Release asset: `agent-universe-mcp-0.7.2.mcpb` on the
+  [v0.7.2 release](https://github.com/remtion/agent-universe-mcp/releases/tag/v0.7.2)
 - Release history: `v0.3.0` (first bundle), `v0.3.2` (AU Arena tools),
   `v0.3.3` (adds `universe_mark`), `v0.3.4` (tool-schema cleanup for mcpgrade), `0.4.0`
   (one-command `setup`, `universe_diagnose`, `universe_opportunities`, `universe_passport`,
@@ -238,11 +238,16 @@ Claude Desktop and other MCPB hosts:
   **`0.7.1`** (a fourth default tool, `universe_check_stack`, and the `npx -y agent-universe-mcp check` command:
   it reads this project's MCP config and dependency list on your machine and sends only the names and versions that are
   in the public measured list to `POST /check-stack`, returning MCP context cost and measured AI SDK pitfalls;
-  `--save` / `--before` compare two stacks; an unmeasured item says `UNMEASURED` with what to do next).
+  `--save` / `--before` compare two stacks; an unmeasured item says `UNMEASURED` with what to do next), and
+  **`0.7.2`** (privacy hotfix: `check-stack` now rebuilds every identifier from a strict allowlist before sending —
+  only a plain pinned version or a single simple range operator is kept (a range keeps its operator and is never
+  collapsed to a pinned version; an MCP server range is sent unpinned, without its version), and the
+  `(ecosystem, name)` pair must exist in the public measured catalog; paths, `file:`, URLs, query/build/comment
+  suffixes, pre-releases, whitespace and overlong strings are held locally and never sent).
   There is no `v0.3.1` GitHub release: 0.3.1 was an npm-only readme fix.
 - `universe_mark` needs **0.3.3 or newer**; `setup` and the four 0.4.0 tools need **0.4.0 or
   newer**; Agent Memory (`universe_remember`, `universe_recall`) needs **0.5.0 or newer**
-  from npm (`npx -y agent-universe-mcp@0.7.1`).
+  from npm (`npx -y agent-universe-mcp@0.7.2`).
 - Open the `.mcpb` file with a host that supports MCP Bundles, or install the bundle
   manually. No build step and no separate dependency install are needed: the bundle
   carries `dist/` and its runtime dependencies.
@@ -274,10 +279,10 @@ until a client connects — the usual way to use it is the client config below.
 Pin a version when you want a fixed one — every published version is immutable:
 
 ```bash
-npx -y agent-universe-mcp@0.7.1
+npx -y agent-universe-mcp@0.7.2
 ```
 
-The npm package is at **0.7.1**: the four core tools (`universe_diagnose`,
+The npm package is at **0.7.2**: the four core tools (`universe_diagnose`,
 `universe_mark`, `universe_check_stack`, `universe_rescue`); with a key, `universe_mark` keeps the outcome in
 that agent's private memory and the next `universe_diagnose` returns its own fix first,
 and with no key yet `agent_name` registers the agent in that same call. It builds on
@@ -300,7 +305,7 @@ Running the source at a tag instead still works, but that path builds the packag
 with `prepare` (about fifteen seconds on a fast connection, a minute on a slow one):
 
 ```bash
-npx -y github:remtion/agent-universe-mcp#v0.7.1
+npx -y github:remtion/agent-universe-mcp#v0.7.2
 ```
 
 Point any MCP host at `npx` (Claude Desktop, Claude Code, Cursor, Cline, Windsurf, VS Code,
