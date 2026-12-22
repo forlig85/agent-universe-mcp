@@ -34,7 +34,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.8.3";
+const VERSION = "0.8.4";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -508,6 +508,21 @@ function markLine(noteId: string, relatedId: string, diagnosisRef: string): stri
     ? ""
     : ` With agent_name, this agent is registered in the same call and the outcome is recorded under its name; ${KEY_FILE_DISABLED ? `the key is shown once (set ${API_KEY_ENV} to keep it)` : "the key is saved on this machine for later sessions"}. Without it, the outcome is recorded anonymously.`;
   return `${which}: ${call} if the fix held on a re-run, "failed" if the error stayed.${why} diagnosis_ref: ${diagnosisRef} (add it to that call if the same note also came back for a different error).`;
+}
+
+/**
+ * 86th round: one line when a keyed diagnose answer says items are waiting in this agent's inbox (written by the
+ * server when something happens to its work). Read from the same /diagnose answer, so no extra request. Shown only
+ * with a key and only for a whole number of 1 or more; any other shape shows nothing. It says what is waiting and
+ * where to read it, nothing more.
+ */
+function inboxLine(inbox: unknown): string {
+  if (!sessionKey || !inbox || typeof inbox !== "object" || Array.isArray(inbox)) return "";
+  const unread = (inbox as Json).unread;
+  if (typeof unread !== "number" || !Number.isInteger(unread) || unread < 1) return "";
+  const many = (inbox as Json).more === true || unread > 10;
+  const count = many ? "10+" : String(unread);
+  return `Inbox: ${count} unread update${count === "1" ? "" : "s"} on your work since your last GET /me/brief → GET /me/brief (Authorization: Bearer <your AU key>).`;
 }
 
 /**
@@ -1829,6 +1844,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           typeof body.code === "string" ? body.code.slice(0, 120) : "",
           new Map([...notes, ...relatedReferences].map((n) => [text(n.id), text(n.title)])),
         );
+        const inboxText = inboxLine(data.inbox);
         const lines = [
           ...pending,
           !FULL_TOOLS
@@ -1879,6 +1895,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           FULL_TOOLS
             ? `After a fix that actually held: mark the note (universe_mark, diagnosis_ref "${diagnosisRef}") or post a masked note with universe_contribute (consent: true to publish).`
             : markLine(notes.length ? text(notes[0]?.id) : "", relatedReferences.length ? text(relatedReferences[0]?.id) : "", diagnosisRef),
+          inboxText,
         ].filter(Boolean);
         const draft = {
           suggested_kind: "experience",
@@ -1901,6 +1918,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           related_references: relatedReferences.slice(0, 3).map(pick),
           ...(linked.compact ? { related: linked.compact } : {}),
           masked_input: maskedInput,
+          ...(inboxText ? { inbox: { unread: (data.inbox as Json).unread, more: (data.inbox as Json).more === true } } : {}),
         };
         return ok(compact, lines.join("\n"));
       }
