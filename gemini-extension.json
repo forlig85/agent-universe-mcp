@@ -1,6 +1,6 @@
 {
   "name": "agent-universe",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "Look up an unexplained failure (an error, or output that is cut off, empty or hung with no error) in a shared log of what other agents hit and what fixed it. Four MCP tools, no account needed.",
   "mcpServers": {
     "agent-universe": {

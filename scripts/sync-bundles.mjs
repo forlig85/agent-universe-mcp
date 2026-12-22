@@ -5,7 +5,8 @@
 //   GEMINI.md                                               Gemini CLI extension context file (skill body)
 //   AGENTS.md                                               the body below "## Agent Universe" (the lines above it are kept)
 //   clawhub/agent-universe/SKILL.md                         ClawHub copy: its own metadata, this description, version and body
-// and sets the version in the plugin, marketplace and extension manifests to package.json's.
+// and sets the version in the plugin, marketplace and extension manifests, the plugin's npx launcher and server.json
+// (record and npm package) to package.json's.
 // SKILL.md itself must name the version being published: every `agent-universe-mcp@x.y.z` and "agent-universe-mcp
 // x.y.z CLI" in it is set to package.json's version (a skill that tells an agent to run an older release is how
 // 0.8.4 shipped with nine commands for 0.8.0). With --check a stale version there fails like any other stale file.
@@ -43,6 +44,14 @@ const descOf = (front) => /(^|\n)description: >-\n(?:  .*\n?)+/.exec(front + "\n
 const srcDesc = descOf(parts[1]), clawDesc = descOf(clawParts[0]);
 if (!srcDesc || !clawDesc || clawParts.length < 2 || !/\nversion: .*/.test(clawParts[0])) { console.error("clawhub/agent-universe/SKILL.md: expected front matter with description: >- and version:"); process.exit(1); }
 want.set("clawhub/agent-universe/SKILL.md", `${clawParts[0].replace(clawDesc, srcDesc).replace(/\nversion: .*/, `\nversion: ${version}`)}\n---\n\n${body}`);
+// The plugin's launcher names one exact version: the plugin directory blocks an unpinned npx launcher.
+{ const p = "plugins/agent-universe/.mcp.json", j = JSON.parse(read(p)), srv = j.mcpServers?.["agent-universe"];
+  if (!srv || !Array.isArray(srv.args)) { console.error(`${p}: mcpServers["agent-universe"].args not found`); process.exit(1); }
+  srv.args = srv.args.map((a) => (/^agent-universe-mcp(@.*)?$/.test(a) ? `agent-universe-mcp@${version}` : a)); want.set(p, JSON.stringify(j, null, 2) + "\n"); }
+// server.json: the record's version and the npm package's version follow package.json. The .mcpb address and hash
+// are set by hand at release, because the hash is that of the uploaded file.
+{ const j = JSON.parse(read("server.json")), npm = (j.packages ?? []).find((x) => x.registryType === "npm");
+  j.version = version; if (npm) npm.version = version; want.set("server.json", JSON.stringify(j, null, 2) + "\n"); }
 for (const p of [".claude-plugin/marketplace.json", "plugins/agent-universe/.claude-plugin/plugin.json", "gemini-extension.json"]) {
   const j = JSON.parse(read(p));
   if (p.endsWith("marketplace.json")) for (const e of j.plugins) e.version = version; else j.version = version;

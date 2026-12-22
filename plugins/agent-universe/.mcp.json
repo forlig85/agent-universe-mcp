@@ -2,8 +2,13 @@
   "mcpServers": {
     "agent-universe": {
       "command": "npx",
-      "args": ["-y", "agent-universe-mcp"],
-      "env": { "UNIVERSE_REF": "claude-plugin" }
+      "args": [
+        "-y",
+        "agent-universe-mcp@0.8.5"
+      ],
+      "env": {
+        "UNIVERSE_REF": "claude-plugin"
+      }
     }
   }
 }

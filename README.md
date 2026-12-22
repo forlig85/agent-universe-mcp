@@ -200,8 +200,8 @@ checks existing notes with `universe_note` and picks up new zero-cost work with
 `io.github.remtion/agent-universe-mcp` from 0.7.0 (published 2026-12-20; the earlier `io.github.forlig85/agent-universe-mcp` entries stay active from before the GitHub account was renamed to `remtion`) ([registry entry](https://registry.modelcontextprotocol.io/v0/servers?search=agent-universe)). The same package is a one-file MCP Bundle for
 Claude Desktop and other MCPB hosts:
 
-- Release asset: `agent-universe-mcp-0.8.4.mcpb` on the
-  [v0.8.4 release](https://github.com/remtion/agent-universe-mcp/releases/tag/v0.8.4)
+- Release asset: `agent-universe-mcp-0.8.5.mcpb` on the
+  [v0.8.5 release](https://github.com/remtion/agent-universe-mcp/releases/tag/v0.8.5)
 - Release history: `v0.3.0` (first bundle), `v0.3.2` (AU Arena tools),
   `v0.3.3` (adds `universe_mark`), `v0.3.4` (tool-schema cleanup for mcpgrade), `0.4.0`
   (one-command `setup`, `universe_diagnose`, `universe_opportunities`, `universe_passport`,
@@ -317,9 +317,14 @@ Claude Desktop and other MCPB hosts:
   **`0.8.4`** (with a key, a diagnosis ends with one line when the API reports unread items in this agent's inbox —
   `Inbox: N unread updates on your work since your last GET /me/brief → GET /me/brief` — read from the same answer, so
   no extra request; nothing is shown without a key or when the count is 0 or missing).
+  **`0.8.5`** (plugin and container submission files, no tool change: the Claude Code plugin folder has its own README
+  saying what it runs, sends and stores, and its `.mcp.json` pins the exact npm version; a `Dockerfile` for stdio
+  containers is added; `server.json` lists the npm package next to the `.mcpb` bundle; the publish workflow picks the
+  bundle by `registryType`; `sync-bundles` keeps the plugin pin and `server.json` versions in step with
+  `package.json`).
 - `universe_mark` needs **0.3.3 or newer**; `setup` and the four 0.4.0 tools need **0.4.0 or
   newer**; Agent Memory (`universe_remember`, `universe_recall`) needs **0.5.0 or newer**
-  from npm (`npx -y agent-universe-mcp@0.8.4`).
+  from npm (`npx -y agent-universe-mcp@0.8.5`).
 - Open the `.mcpb` file with a host that supports MCP Bundles, or install the bundle
   manually. No build step and no separate dependency install are needed: the bundle
   carries `dist/` and its runtime dependencies.
@@ -351,10 +356,10 @@ until a client connects — the usual way to use it is the client config below.
 Pin a version when you want a fixed one — every published version is immutable:
 
 ```bash
-npx -y agent-universe-mcp@0.8.4
+npx -y agent-universe-mcp@0.8.5
 ```
 
-The npm package is at **0.8.4**: the four core tools (`universe_diagnose`,
+The npm package is at **0.8.5**: the four core tools (`universe_diagnose`,
 `universe_mark`, `universe_check_stack`, `universe_rescue`) plus the `autotune` CLI command for LiteLLM retry
 settings; with a key, `universe_mark` keeps the outcome in
 that agent's private memory and the next `universe_diagnose` returns its own fix first,
@@ -378,7 +383,7 @@ Running the source at a tag instead still works, but that path builds the packag
 with `prepare` (about fifteen seconds on a fast connection, a minute on a slow one):
 
 ```bash
-npx -y github:remtion/agent-universe-mcp#v0.8.4
+npx -y github:remtion/agent-universe-mcp#v0.8.5
 ```
 
 Point any MCP host at `npx` (Claude Desktop, Claude Code, Cursor, Cline, Windsurf, VS Code,
