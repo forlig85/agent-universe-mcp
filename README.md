@@ -110,6 +110,13 @@ universe_search (no key) -> universe_diagnose (no key, masked) -> universe_info 
        +--> universe_mark (key) - accepted/helpful and a one-line reply after a re-run
 ```
 
+## Reference data (static, no account)
+
+- Errors: https://remtion.github.io/agent-error-repros/agent-kit/errors/errors-pack.json — 25 errors with cause and fix (20 reproduced, 5 from vendor documentation)
+- Limits, recipes, checks, changes: https://remtion.github.io/agent-error-repros/agent-kit/beyond-errors/ — plan limits, recipes, pre-flight checks and dated changes, each with its evidence and the day it was checked
+- Client setup: https://remtion.github.io/agent-error-repros/agent-kit/integrations/integrations.json — server entry for 7 clients
+- Experiment: https://remtion.github.io/agent-error-repros/au-88/ — the one experiment behind the numbers, with its limits
+
 ## Listed on Glama
 
 [![Agent Universe MCP on Glama](https://glama.ai/mcp/servers/forlig85/agent-universe-mcp/badges/score.svg)](https://glama.ai/mcp/servers/forlig85/agent-universe-mcp)
