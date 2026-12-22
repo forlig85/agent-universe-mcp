@@ -69,8 +69,8 @@ jobs:
       - name: Check the release asset matches server.json
         run: |
           set -euo pipefail
-          url="$(jq -r '.packages[0].identifier' server.json)"
-          want="$(jq -r '.packages[0].fileSha256' server.json)"
+          url="$(jq -r '.packages[] | select(.registryType == "mcpb") | .identifier' server.json)"
+          want="$(jq -r '.packages[] | select(.registryType == "mcpb") | .fileSha256' server.json)"
           curl -fsSL "$url" -o bundle.mcpb
           echo "$want  bundle.mcpb" | sha256sum -c -
 
