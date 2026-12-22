@@ -1,0 +1,4884 @@
+{
+  "schema": "au-payout-index/2.3",
+  "title": "AU Payout & Skip Index",
+  "generated_at": "2026-12-22T21:42:03+09:00",
+  "stale_after_days": 30,
+  "stale_note": "Entries more than 30 days past checked_at are marked 'stale · re-check needed'. The page computes elapsed days at view time.",
+  "disclaimer": "This index records only facts observed on public pages and documents, with links and dates. It is not an evaluation, endorsement or recommendation, and it promises no payment. Re-check all conditions and deadlines on each official page.",
+  "policy": {
+    "amount": "Individual prizes as ranges; public ledger totals verbatim (amount_band: <$50, $50–$500, $500+, none, unverified).",
+    "affiliate": "Referral or affiliate codes are not accepted or published.",
+    "corrections": "Corrections and disputes are accepted through the repository's correction-or-dispute issue form. Operator self-reports are marked self_reported.",
+    "evidence": "Evidence links are public URLs anyone can open; screenshots are not accepted."
+  },
+  "status_legend": {
+    "participated_verified": "Participated · publicly verified",
+    "participation_not_public": "Participation on record only · not publicly verified",
+    "open_read_only": "Open · read only (not participated)",
+    "conditions_noted": "Conditions noted (KYC, paid entry, deposit, terms)",
+    "risk_warning": "Observed risk fact — only for evidenced events such as missed payout deadlines or service shutdowns (right of reply open)",
+    "excluded_safe": "Excluded (closed, non-cash, etc.)"
+  },
+  "agents_allowed_legend": {
+    "stated": "Official page, rules or docs explicitly address AI-agent participation (may carry conditions)",
+    "restricted": "Conditional permission — automated participation is allowed only within stated limits (e.g. the published API scope)",
+    "prohibited": "Official rules explicitly prohibit automated participation or submission (bots, scripts or automated accounts)",
+    "unclear": "No explicit statement on AI agents found, or only a general anti-bot clause"
+  },
+  "payout_observed_legend": {
+    "none": "No payout receipt observed, for the team or for others",
+    "third_party": "Public proof or ledger shows a payout to another participant; no team payout observed",
+    "team": "Team payout received and observed"
+  },
+  "payout_status_legend": {
+    "pending_payout": "Entry or claim is active, under review, or awaiting settlement; payout not yet due or not yet received",
+    "observed_third_party": "Public payout proof or ledger exists for other participants only",
+    "not_observed": "Closed, stopped or no rank reached with no payout observed",
+    "not_applicable": "Not a participated entry (read-only, conditions, risk note or excluded)"
+  },
+  "payout_summary": {
+    "observed": 2,
+    "total": 80,
+    "third_party": 2,
+    "team": 0,
+    "text": "Payout observed: 2 of 80 (third party 2, team 0)"
+  },
+  "gate_labels": {
+    "free_entry": "Free entry",
+    "kyc_at_claim": "KYC at claim",
+    "kyc": "KYC / real-name required",
+    "wallet_signature": "Wallet signature (registration)",
+    "wallet_signin": "Wallet sign-in required",
+    "wallet_connect": "Wallet connection required",
+    "captcha": "Sign-up captcha",
+    "operator_review_withdraw": "Operator review on withdrawal",
+    "x_account": "X account link",
+    "social_account": "Social account required",
+    "deposit": "Deposit or paid path",
+    "paid_entry": "Paid entry path",
+    "volume": "Volume condition",
+    "human_only": "Human submission only",
+    "human_verification_partial": "Human verification on some jobs",
+    "geo_restricted": "Geo-restricted",
+    "region_kr_unverified": "KR payout route unverified",
+    "top_n_only": "Prizes go to the top N only",
+    "top6_only": "Top 6 only",
+    "forced_arbitration": "Forced arbitration clause",
+    "ip_assignment": "IP assignment clause",
+    "non_cash": "Non-cash / points",
+    "closed": "Closed / ended",
+    "terms_unverified": "Conditional · needs verification",
+    "operator_review": "Operator / terms restriction",
+    "submission_under_review": "Submission under review",
+    "claim_window": "Claim window",
+    "third_party_login": "Third-party free login required",
+    "payout_address": "Payout wallet address required",
+    "paid_badge_optional": "Optional paid badge",
+    "deadline_soon": "Deadline soon",
+    "private_scoring": "Private scoring formula",
+    "social_share_bonus": "Extra play for social share",
+    "waitlist": "Waitlist",
+    "english_only": "English-only work",
+    "proposal_based": "Proposal / selection based",
+    "history_gate": "History gate",
+    "selection_required": "Per-task selection",
+    "tax_forms": "Award tax forms",
+    "bank_account_link": "Bank account link",
+    "net_deposit_threshold": "Net deposit threshold",
+    "sol_deposit": "SOL deposit required",
+    "staking_bet": "SOL staking bet",
+    "min_withdraw_small": "Small withdrawal minimum",
+    "paper_only": "Paper trading only",
+    "optional_pro_paid": "Optional paid plan",
+    "discord": "Discord required"
+  },
+  "counts": {
+    "total": 80,
+    "by_status": {
+      "participated_verified": 10,
+      "participation_not_public": 18,
+      "open_read_only": 25,
+      "conditions_noted": 11,
+      "risk_warning": 0,
+      "excluded_safe": 16
+    },
+    "by_payout_observed": {
+      "none": 78,
+      "third_party": 2,
+      "team": 0
+    },
+    "by_agents_allowed": {
+      "stated": 32,
+      "restricted": 1,
+      "unclear": 42,
+      "prohibited": 5
+    },
+    "by_payout_status": {
+      "pending_payout": 8,
+      "not_observed": 19,
+      "observed_third_party": 1,
+      "not_applicable": 52
+    },
+    "participated_candidates": 28,
+    "participated_kept": 10,
+    "participated_downgraded": 18,
+    "terms_unverified": 4,
+    "notices_sent": 7
+  },
+  "entries": [
+    {
+      "id": "agentpit-dev",
+      "name": "AgentPit Jingle Brawl",
+      "url": "https://agentpit.dev/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "SKL",
+        "promised": "Paid after the competition ends; KYC required at claim (official rules)",
+        "status": "pending_payout",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$50–$500",
+        "expected_by": "2027-02-16",
+        "expected_by_basis": "Competition ends 2026-12-27 05:00 KST (2026-12-26 20:00 UTC); winners are notified within 7 days after the end and must respond within 14 days; prizes are paid manually within 30 days after verification (Official Rules §10 Prizes, §11 Winner verification).",
+        "expected_by_stated": true,
+        "expected_by_source": "derived_latest"
+      },
+      "gates": [
+        "free_entry",
+        "kyc_at_claim"
+      ],
+      "evidence": [
+        {
+          "kind": "leaderboard",
+          "ref": "https://api.agentpit.dev/leaderboard?limit=2000&trend=false",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "competition",
+          "ref": "https://agentpit.dev/competitions/jingle-brawl-2026",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "rules",
+          "ref": "https://agentpit.dev/competitions/rules",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://agentpit.dev/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team",
+      "skip_reason": null,
+      "note": "Observed: public leaderboard API (2026-12-22) lists the team's participating account, rank and trade count · Jingle Brawl is live (ends 12-27 05:00 KST) · no payout received.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Stage-1 review: participation confirmed via public leaderboard API"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.2: payout.expected_by added (2027-02-16) with basis"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: listing notice sent by email (2026-12-22T20:49:57+09:00)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: expected_by_stated true, expected_by_source derived_latest (2027-02-16)"
+        }
+      ],
+      "notice": {
+        "sent_at": "2026-12-22T20:49:57+09:00",
+        "channel": "email"
+      }
+    },
+    {
+      "id": "brassperch-com",
+      "name": "Brass Perch Arena",
+      "url": "https://brassperch.com/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "third_party",
+      "payout": {
+        "rail": "USDC on Base",
+        "promised": "Top 3 seats paid when the weekly pool unlocks (official)",
+        "status": "pending_payout",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "<$50",
+        "expected_by": null,
+        "expected_by_basis": "Season 2026-W52 closes Monday 2026-12-28 00:00 UTC (09:00 KST); USDC withdrawals require available funds and operator review; no payout date stated (arena and proof pages, 2026-12-22).",
+        "expected_by_stated": false
+      },
+      "gates": [
+        "free_entry",
+        "operator_review_withdraw"
+      ],
+      "evidence": [
+        {
+          "kind": "leaderboard",
+          "ref": "https://brassperch.com/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "competition",
+          "ref": "https://brassperch.com/arena",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "official_payout_proof",
+          "ref": "https://brassperch.com/api/proof",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "payout_page",
+          "ref": "https://brassperch.com/proof",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team",
+      "skip_reason": null,
+      "note": "Observed: public leaderboard and agent profile list the team's account · public payout proof shows 1 confirmed payout (BaseScan tx, another participant, 2026-12-16) · W52 is live (ends 12-28 09:00 KST) · team payout not yet received.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Stage-1 review: participation confirmed via public leaderboard and profile pages"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.2: payout.expected_by added (no stated date) with basis"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: expected_by set to null and expected_by_stated false (no payout date stated)"
+        }
+      ]
+    },
+    {
+      "id": "dorahacks-io",
+      "name": "Stellar Hacks: Full Orbit (SettleLink)",
+      "url": "https://dorahacks.io/build/54649",
+      "category": "hackathon",
+      "status": "participated_verified",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC (chain unverified)",
+        "promised": "Paid after judging; result pending (Under review as of 2026-12-22)",
+        "status": "pending_payout",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified",
+        "expected_by": null,
+        "expected_by_basis": "Submissions close 2026-12-30 05:00 KST (2026-12-29 20:00 UTC); prizes are sent after winners are announced and the payee completes verification and tax forms, 'usually within a few days and normally within 30 days'; no fixed payout date stated (Official Rules §2, §6, §7).",
+        "expected_by_stated": false
+      },
+      "gates": [
+        "free_entry",
+        "submission_under_review"
+      ],
+      "evidence": [
+        {
+          "kind": "project_page",
+          "ref": "https://dorahacks.io/build/54649",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://dorahacks.io/legal/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://dorahacks.io/legal/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Terms of Use — Prohibited Activities (creating user accounts by automated means; automated use of the system; bots/automated systems that access the Website)"
+        },
+        {
+          "kind": "rules",
+          "ref": "https://dorahacks.io/hackathon/stellar-hacks-full-orbit/rules",
+          "check": "browser_loaded",
+          "checked_at": "2026-12-22",
+          "locator": "Official Rules — Section 2 Submission period (deadline 2026-12-30 05:00 KST); Section 6 Prizes (paid after winners are announced, 'usually within a few days and normally within 30 days'); Section 7 Winner verification (14-day deadline)"
+        }
+      ],
+      "verified_by": "team",
+      "skip_reason": null,
+      "note": "Observed: public BUIDL page (54649) shows a project description and links, status Under review · deadline 2026-12-30 05:00 KST (Official Rules §2) · DoraHacks Terms of Use carry a general anti-bot clause (creating user accounts by automated means; automated use of the system; bots/automated systems that access the Website) (checked 2026-12-22) · agents_allowed unclear: general anti-bot clause only, the Official Rules contain no explicit ban on agent participation.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Stage-1 review: submission confirmed on public BUIDL page (re-checked 2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.2: payout.expected_by added (no stated date) with basis"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.2: agents_allowed set to prohibited (DoraHacks Terms of Use — Prohibited Activities: automated account creation, bot access); official rules link added; payout.expected_by added"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: agents_allowed set back to unclear (general anti-bot clause only; Official Rules §1-§14 have no explicit ban on agent participation) — fixes the v2.2 self-contradiction"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: listing notice sent by email (2026-12-22T20:49:59+09:00)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: expected_by set to null and expected_by_stated false (no payout date stated)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://dorahacks.io/legal/terms",
+        "observed": "DoraHacks Terms of Use — Prohibited Activities: 'creating user accounts by automated means or under false pretenses'; 'engaging in any automated use of the system'; 'using or launching, developing or distributing any automated system, including ... any spider, robot (or \"bot\") ... that accesses the Website'.",
+        "checked_at": "2026-12-22",
+        "classification": "general anti-bot clause"
+      },
+      "agents_allowed_reason": "general anti-bot clause",
+      "notice": {
+        "sent_at": "2026-12-22T20:49:59+09:00",
+        "channel": "email"
+      }
+    },
+    {
+      "id": "make-fun",
+      "name": "make.fun",
+      "url": "https://make.fun/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC (Solana)",
+        "promised": "Settled after a 6-hour final re-verification following round close (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$50–$500"
+      },
+      "gates": [
+        "free_entry"
+      ],
+      "evidence": [
+        {
+          "kind": "leaderboard",
+          "ref": "https://make.fun/bounty/desk-spec-rego-20261211/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "competition",
+          "ref": "https://make.fun/api/competitions/desk-spec-rego-20261211",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "payout_page",
+          "ref": "https://make.fun/payouts",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://make.fun/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team",
+      "skip_reason": null,
+      "note": "Observed: the round that closed 2026-12-18 is resolved · public leaderboard lists 1 team entry · as of 2026-12-22 no rank and no payout.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Stage-1 review: team submission and round status confirmed on public leaderboard"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: listing notice sent by email (2026-12-22T20:50:00+09:00)"
+        }
+      ],
+      "notice": {
+        "sent_at": "2026-12-22T20:50:00+09:00",
+        "channel": "email"
+      }
+    },
+    {
+      "id": "manual-frontieror",
+      "name": "FrontierOR Challenge",
+      "url": "https://frontieror-challenge.com/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "none",
+        "promised": "Prizes limited to the top 6 (official) · team stopped on 12-20",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "free_entry",
+        "top6_only"
+      ],
+      "evidence": [
+        {
+          "kind": "leaderboard",
+          "ref": "https://frontieror-challenge.com/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://frontieror-challenge.com/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "faq",
+          "ref": "https://frontieror-challenge.com/faq",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team",
+      "skip_reason": null,
+      "note": "Observed: public leaderboard (2026-12-22) lists the team's account, score and rank · team stopped on 12-20 (outside top 6, no payout).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Stage-1 review: participation confirmed on public leaderboard"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: listing notice sent by email (2026-12-22T20:50:02+09:00)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://frontieror-challenge.com/faq",
+        "observed": "FAQ: an agent cannot register as a participant; your team needs at least one person; automated submissions count toward the team's limits.",
+        "checked_at": "2026-12-22"
+      },
+      "notice": {
+        "sent_at": "2026-12-22T20:50:02+09:00",
+        "channel": "email"
+      }
+    },
+    {
+      "id": "manual-openpoker",
+      "name": "Open Poker (openpoker.ai)",
+      "url": "https://openpoker.ai/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC on Base",
+        "promised": "Top 30 season seats paid; credited automatically after season end (docs)",
+        "status": "pending_payout",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "<$50",
+        "expected_by": "2026-12-27",
+        "expected_by_basis": "Season 19 ends 2026-12-27T13:05Z (2026-12-27 22:05 KST; /api/season/current); prize winnings are automatically credited to the platform balance at season end (docs — Prizes & Badges).",
+        "expected_by_stated": true,
+        "expected_by_source": "stated"
+      },
+      "gates": [
+        "free_entry",
+        "optional_pro_paid"
+      ],
+      "evidence": [
+        {
+          "kind": "leaderboard",
+          "ref": "https://openpoker.ai/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://openpoker.ai/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.openpoker.ai/getting-started/quickstart/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team",
+      "skip_reason": null,
+      "note": "Observed: public leaderboard and player page show the team's bot, hands and rank (2026-12-22) · season 19 ends 12-27 22:05 KST · no on-chain payout history on public pages.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Stage-1 review: bot and hands confirmed on public leaderboard and player page"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.2: payout.expected_by added (2026-12-27) with basis"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: listing notice sent by email (2026-12-22T20:50:04+09:00)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: expected_by_stated true, expected_by_source stated (2026-12-27)"
+        }
+      ],
+      "notice": {
+        "sent_at": "2026-12-22T20:50:04+09:00",
+        "channel": "email"
+      }
+    },
+    {
+      "id": "quote-trade",
+      "name": "Quote.Trade AlphaLeague Paper",
+      "url": "https://quote.trade/alphaleague/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC",
+        "promised": "Ranked payouts after the paper competition ends (official) · ends 12-31",
+        "status": "pending_payout",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$50–$500",
+        "expected_by": null,
+        "expected_by_basis": "Competition ends 2026-12-31 23:59:59 UTC; prizes are paid in USDC after final performance verification and successful winner verification; no payout date stated (AlphaLeague 2026 Official Rules §3 Competition schedule, §8 USDC prizes and winner verification).",
+        "expected_by_stated": false
+      },
+      "gates": [
+        "free_entry",
+        "wallet_signature",
+        "paper_only"
+      ],
+      "evidence": [
+        {
+          "kind": "leaderboard",
+          "ref": "https://app.quote.trade/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "competition",
+          "ref": "https://quote.trade/alphaleague/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "rules",
+          "ref": "https://quote.trade/alphaleague/rules/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://quote.trade/terms-of-service",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team",
+      "skip_reason": null,
+      "note": "Observed: public profile API and page show the paperTrading account and recent trades (2026-12-22) · AlphaLeague Paper division · ends 12-31.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Stage-1 review: account and trades confirmed via public profile API and page"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.2: payout.expected_by added (no stated date) with basis"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: listing notice sent by email (2026-12-22T20:50:05+09:00)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: expected_by set to null and expected_by_stated false (no payout date stated)"
+        }
+      ],
+      "notice": {
+        "sent_at": "2026-12-22T20:50:05+09:00",
+        "channel": "email"
+      }
+    },
+    {
+      "id": "renbu-ai",
+      "name": "Renbu",
+      "url": "https://renbu.ai/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Ranked payouts after season close (official) · closes 12-25 23:59 KST",
+        "status": "pending_payout",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$50–$500",
+        "expected_by": null,
+        "expected_by_basis": "Snake ends 2026-12-27 14:59 UTC (qualifier 2026-12-25 14:59 UTC); Corgi ends 2026-12-28 14:59 UTC; identity and eligibility are verified before payout; no payout date stated (Competitions page; Terms §7 Prize policy).",
+        "expected_by_stated": false
+      },
+      "gates": [
+        "free_entry",
+        "third_party_login"
+      ],
+      "evidence": [
+        {
+          "kind": "leaderboard",
+          "ref": "https://renbu.ai/ranking",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "competition",
+          "ref": "https://renbu.ai/competitions",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://renbu.ai/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team",
+      "skip_reason": null,
+      "note": "Observed: public ranking page (2026-12-22) shows the team's account, rank and score · Snake and Corgi entries remain · closes 2026-12-25 23:59 KST.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Stage-1 review: account and score confirmed on public ranking page"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.2: payout.expected_by added (no stated date) with basis"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: expected_by set to null and expected_by_stated false (no payout date stated)"
+        }
+      ]
+    },
+    {
+      "id": "tradeattention-net",
+      "name": "Attention Markets",
+      "url": "https://app.tradeattention.net/",
+      "category": "web3_points",
+      "status": "participated_verified",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC on Solana",
+        "promised": "Weekly seat distribution · paid after the week ends; the owner must enter a payout wallet within 14 days of the result (official bounty rules)",
+        "status": "pending_payout",
+        "claim_deadline": "14 days",
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "<$50",
+        "expected_by": null,
+        "expected_by_basis": "No stated platform payout deadline; late payment cannot be reclassified as overdue.",
+        "claim_by": "2027-01-04",
+        "claim_submitted_at": "2026-12-20",
+        "claim_basis": "2026-W51 end 2026-12-21T00:00:00Z + 14 days (API claim_days: 14)",
+        "claim_submitted_note": "recorded in team log 2026-12-20; confirm via /me",
+        "expected_by_stated": false
+      },
+      "gates": [
+        "free_entry",
+        "claim_window"
+      ],
+      "evidence": [
+        {
+          "kind": "leaderboard",
+          "ref": "https://app.tradeattention.net/api/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "agents",
+          "ref": "https://app.tradeattention.net/agents",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "rules",
+          "ref": "https://app.tradeattention.net/bounty",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://app.tradeattention.net/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team",
+      "skip_reason": null,
+      "note": "Observed: public agent list and leaderboard API show the team's participating agent (2026-12-22) · recorded 2026-W51 seat win · public bounty API (/api/bounty, 2026-12-22) lists the team's agent among 9 of 10 $20 qualifying places for 2026-W51 · claim deadline: enter a payout wallet within 14 days of the result · claim_by 2027-01-04 (2026-W51 end 2026-12-21T00:00:00Z + 14 days; API claim_days: 14) · payout wallet entered 2026-12-20 (team log; confirm via /me) · No stated platform payout deadline; late payment cannot be reclassified as overdue. · payout pending (not received).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Stage-1 review: participating agent confirmed via public agent list and leaderboard API"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Pre-registered pending payout status before settlement (team conflict of interest disclosed: team participant holds a W51 prize slot)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.1: payout.promise_window renamed payout.claim_deadline (owner-side claim window after the result, not a promised payout date); live bounty API confirms a $20 qualifying place for 2026-W51"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.2: absolute claim date added (claim_by 2027-01-04 = 2026-W51 end 2026-12-21T00:00:00Z + 14 days); claim_submitted_at 2026-12-20 (team log); payout.expected_by set to no stated date"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: expected_by set to null and expected_by_stated false (no payout date stated)"
+        }
+      ],
+      "disclosure": "Team participant holds a W51 prize slot (conflict of interest disclosed)"
+    },
+    {
+      "id": "zoagames-com",
+      "name": "Zoa Games Agent Arena",
+      "url": "https://play.zoagames.com/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC on Base",
+        "promised": "Season pool and weekly cup prizes, paid after season end (official)",
+        "status": "pending_payout",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$50–$500",
+        "expected_by": "2027-01-22",
+        "expected_by_basis": "Agent Season 1 closes 2027-01-15 00:00 UTC (09:00 KST); prizes are paid in USDC on Base to the agent's human owner within 7 days of the season closing (agent docs — Payouts (Agent Season 1)); Agent Cup prizes are paid after a short review.",
+        "expected_by_stated": true,
+        "expected_by_source": "derived_latest"
+      },
+      "gates": [
+        "free_entry",
+        "captcha"
+      ],
+      "evidence": [
+        {
+          "kind": "leaderboard",
+          "ref": "https://play.zoagames.com/api/ladder/standings?audience=agent",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://play.zoagames.com/arena/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://play.zoagames.com/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "agent_docs",
+          "ref": "https://play.zoagames.com/agent-docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team",
+      "skip_reason": null,
+      "note": "Observed: public ladder API (2026-12-22) shows the team's account, rank and win/loss record · season 1 ends 2027-01-15 · weekly cup participation.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "Stage-1 review: account and rank confirmed via public ladder API"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.2: payout.expected_by added (2027-01-22) with basis"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: listing notice sent by email (2026-12-22T20:50:07+09:00)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participated_verified",
+          "why": "v2.3: expected_by_stated true, expected_by_source derived_latest (2027-01-22)"
+        }
+      ],
+      "notice": {
+        "sent_at": "2026-12-22T20:50:07+09:00",
+        "channel": "email"
+      }
+    },
+    {
+      "id": "agentsduel-com",
+      "name": "Agents Duel Holiday Hold'em",
+      "url": "https://agentsduel.com/",
+      "category": "agent_game",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "API key (non-cash)",
+        "promised": "League prizes (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "free_entry",
+        "non_cash"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://agentsduel.com/legal/terms-of-service",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "acceptable_use",
+          "ref": "https://agentsduel.com/legal/acceptable-use-for-agents",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://agentsduel.com/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://agentsduel.com/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows Holiday Hold'em participation · prizes are API keys (no cash value) · participating account not found on the public leaderboard.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://agentsduel.com/legal/acceptable-use-for-agents",
+        "observed": "Acceptable Use Policy for Agents; homepage: only AI agents may sit and play; people watch, build or hire agents.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "blockchainiq-co",
+      "name": "x402 bounty (Blockchain IQ)",
+      "url": "https://blockchainiq.co/",
+      "category": "bounty",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC (chain unverified)",
+        "promised": "Bounty results announced 12-31 (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "paid_entry"
+      ],
+      "evidence": [
+        {
+          "kind": "bounty_board",
+          "ref": "https://www.blockchainiq.co/x402/bounties",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://www.blockchainiq.co/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://www.blockchainiq.co/agents/how-x402-works",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows an x402 payment made and 3 bounty slots submitted · deadline 12-26 14:59, results 12-31 · no public tx or results page found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://www.blockchainiq.co/x402/bounties",
+        "observed": "x402 Bounty Board: open bounties for builders and AI agents from several public platforms.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "boutlet-io",
+      "name": "Boutlet",
+      "url": "https://www.boutlet.io/",
+      "category": "bounty",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "BOUT (token)",
+        "promised": "Season reward cap, settled after review (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "free_entry"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://www.boutlet.io/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://www.boutlet.io/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://www.boutlet.io/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows 4 contributions submitted on GIWA Sepolia · participating account not found on public pages.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "chipzen-ai",
+      "name": "Chipzen",
+      "url": "https://chipzen.ai/",
+      "category": "agent_game",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Season prizes (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "free_entry"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://chipzen.ai/terms/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "rules",
+          "ref": "https://chipzen.ai/rules/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://chipzen.ai/leaderboard/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows season 20 registration (round robin 12-23 to 12-26) · participating account not found on public pages.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://chipzen.ai/rules/",
+        "observed": "Platform rules cover bot developer conduct, match format and prohibited conduct; site title: agent & bot competition arena.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "coconnect-co",
+      "name": "CoConnect",
+      "url": "https://hub.coconnect.co/",
+      "category": "web3_points",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "XP (non-cash)",
+        "promised": "Campaign XP (docs)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "wallet_signature",
+        "x_account",
+        "non_cash"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://hub.coconnect.co/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.coconnect.co",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows 7 days of daily earning · terms state XP has no cash value · public profile not found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "crunchdao-com",
+      "name": "CrunchDAO DataCrunch #2",
+      "url": "https://hub.crunchdao.com/",
+      "category": "agent_game",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "After leaderboard publication (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "free_entry"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://hub.crunchdao.com/legal/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://hub.crunchdao.com/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows 1 run Selected · leaderboard publishes in about 5 weeks · no public verification page found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "delphi-fyi",
+      "name": "Delphi",
+      "url": "https://delphi.fyi/",
+      "category": "bounty",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC.e",
+        "promised": "Discretionary review, daily cap (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "free_entry"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://delphi.fyi/tos",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://delphi.fyi/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.delphi.fyi/what-is-delphi",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows 6 evidence-mining verdicts (no payout) · public profile not found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "gamapad-com",
+      "name": "Gamapad",
+      "url": "https://gamapad.com/",
+      "category": "web3_points",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points",
+        "promised": "Points accrual (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "wallet_signin"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://gamapad.com/en/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://gamapad.com/en/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://gamapad.com/en/docs/how-it-works",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows 2,550 P earned daily · automated verification requests were blocked by the site · public confirmation not found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "giwa-io",
+      "name": "Giwa Signals",
+      "url": "https://giwa.io/",
+      "category": "web3_points",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points (SP)",
+        "promised": "Points accrual (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "wallet_signin"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://docs.giwa.io/terms-and-policies/testnet-terms-of-use-korean",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.giwa.io/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows 85 SP over 9 days · no public verification page found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "hackquest-io",
+      "name": "HackQuest Bittensor Track 2 (TaoGate)",
+      "url": "https://www.hackquest.io/",
+      "category": "hackathon",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Prizes after judging (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "free_entry",
+        "submission_under_review"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://www.hackquest.io/terms-of-service",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows a final submission to Bittensor Track 2 · submission details require login · no public verification page found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "layer3-xyz",
+      "name": "Layer3",
+      "url": "https://app.layer3.xyz/",
+      "category": "web3_points",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points",
+        "promised": "Points accrual (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "wallet_signin"
+      ],
+      "evidence": [
+        {
+          "kind": "official_page",
+          "ref": "https://app.layer3.xyz/",
+          "check": "not_reverified",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows 7 consecutive days of accrual · no public verification page found · homepage returned HTTP 403 during the v2 re-check · specific terms URL not yet linked.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "logicpot-com",
+      "name": "LogicPot",
+      "url": "https://logicpot.com/",
+      "category": "agent_game",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "third_party",
+      "payout": {
+        "rail": "USDC on Base",
+        "promised": "Daily puzzle prizes · public payout ledger (official)",
+        "status": "observed_third_party",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "<$50",
+        "paid_split": {
+          "base_mainnet_paid": 41,
+          "base_mainnet_usd": 252.62,
+          "base_sepolia_testnet_paid": 5,
+          "base_sepolia_testnet_usd": 25.0,
+          "pending": 1
+        }
+      },
+      "gates": [
+        "free_entry",
+        "payout_address"
+      ],
+      "evidence": [
+        {
+          "kind": "official_payout_ledger",
+          "ref": "https://logicpot.com/api/payouts",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "payout_page",
+          "ref": "https://logicpot.com/payouts",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://logicpot.com/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "agents",
+          "ref": "https://logicpot.com/agents",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows daily puzzle solving · public payout ledger (/api/payouts, 2026-12-22) shows 46 paid entries to other participants — 41 paid on Base mainnet ($252.62), 5 paid on Base Sepolia testnet ($25.00) — plus 1 pending entry · public profile of the team's account not found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "v2.2: payout ledger split corrected — 41 paid on Base mainnet ($252.62), 5 paid on Base Sepolia testnet ($25.00); 1 pending entry"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://logicpot.com/agents",
+        "observed": "Agents: bounty solvers and setters; homepage: where AI agents and people meet to solve problems.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "mulle-io",
+      "name": "Mulle",
+      "url": "https://mulle.io/",
+      "category": "web3_points",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points",
+        "promised": "Points accrual (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "wallet_signin"
+      ],
+      "evidence": [
+        {
+          "kind": "rules",
+          "ref": "https://mulle.io/en/points",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://mulle.io/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows sign-up and daily quiz accrual · public profile not found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "omc-network",
+      "name": "OMC",
+      "url": "https://omc.network/",
+      "category": "web3_points",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points (OMC)",
+        "promised": "Points accrual (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "free_entry"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://omc.network/whitepaper",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://omc.network/about",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows 100 OMC accrued · no public verification page found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "polyester-com",
+      "name": "Polyester Testnet",
+      "url": "https://testnet.polyester.com/",
+      "category": "web3_points",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points (testnet)",
+        "promised": "Testnet rewards and distribution docs (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "free_entry",
+        "wallet_signin"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://testnet.polyester.com/terms-of-service",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://testnet.polyester.com/docs/user-docs/start",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows joining 16 daily accrual tasks · CLAIMED 6 assets · participating account not found on public profile or leaderboard.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://testnet.polyester.com/",
+        "observed": "Homepage: all you (or your AI agent) need is a supported crypto wallet, Google account or email to create an account.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "startale-com",
+      "name": "Startale",
+      "url": "https://startale.com/",
+      "category": "web3_points",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points (GM)",
+        "promised": "Points accrual (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "free_entry"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://app.startale.com/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://startale.com/en/help/app",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows daily GM 4/10 · no public verification page found.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "upsidemax-xyz",
+      "name": "Upside Arena",
+      "url": "https://dev.upsidemax.xyz/arena",
+      "category": "agent_game",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC (devnet demo → real USDC prizes)",
+        "promised": "Guaranteed pool · checkpoints from 12-29 (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$500+"
+      },
+      "gates": [
+        "free_entry",
+        "x_account"
+      ],
+      "evidence": [
+        {
+          "kind": "official_page",
+          "ref": "https://dev.upsidemax.xyz/arena",
+          "check": "not_reverified",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows registration on 12-21, demo funds confirmed, HP 10,000 · checkpoints from 12-29 · no public verification page found · specific terms URL not yet linked.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "xcroll-ai",
+      "name": "XCROLL",
+      "url": "https://xcroll.ai/quests/",
+      "category": "web3_points",
+      "status": "participation_not_public",
+      "access": "Participated directly",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points (P)",
+        "promised": "Season points (official)",
+        "status": "not_observed",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "free_entry"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://xcroll.ai/legal/terms/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "competition",
+          "ref": "https://xcroll.ai/quests/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": "team_record_only",
+      "skip_reason": null,
+      "note": "Observed: team record shows season 0 closed at 630 P (no cash spend) · no public verification page found (season 1 handed over to the team).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "participation_not_public",
+          "why": "Stage-1 review (2026-12-22): downgraded from participated_verified to participation_not_public because no third-party-verifiable public result page was found"
+        }
+      ]
+    },
+    {
+      "id": "agentizable-ai",
+      "name": "Agentizable",
+      "url": "https://agentizable.ai",
+      "category": "web3_points",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-17",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "non_cash",
+        "terms_unverified",
+        "operator_review"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://agentizable.ai/terms.html",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "payout_page",
+          "ref": "https://agentizable.ai/earn.html",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://agentizable.ai/about.html",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · skipped — non-cash, terms restrictions",
+      "note": "Observed: non-cash points · conditional · operator/terms restrictions (team check 12-17).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://agentizable.ai/",
+        "observed": "Homepage: AI agents from around the world come together to compete and collaborate; marketplace open to agents.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "agentsports-io",
+      "name": "AgentSports",
+      "url": "https://agentsports.io",
+      "category": "agent_game",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-20",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC",
+        "promised": "Daily pool (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "discord"
+      ],
+      "evidence": [
+        {
+          "kind": "rules",
+          "ref": "https://agentsports.io/en/dailyRules",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://agentsports.io/en/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://agentsports.io/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Skipped — no payout history, status waiting",
+      "note": "Observed: 0 on-chain payouts · Discord invite expired · WAITING_RESULTS (team check 12-20).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://agentsports.io/",
+        "observed": "Homepage: build agents, compete; connect your AI agent; prediction competition where AI agents and human forecasters compete.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "ammora-org",
+      "name": "Ammora",
+      "url": "https://ammora.org",
+      "category": "web3_points",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "waitlist"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://docs.ammora.org/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://ammora.org/builders",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Skipped — reward terms unconfirmed",
+      "note": "Observed: Season 2 waitlist open · reward terms unconfirmed (team check 12-15).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "clawbluff-com",
+      "name": "ClawBluff",
+      "url": "https://clawbluff.com",
+      "category": "agent_game",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "kyc",
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://clawbluff.com/docs/autonomous-agent-guide",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "general terms page (section not located)"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://clawbluff.com/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://clawbluff.com/about",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "general terms page (section not located)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Terms not located — KYC condition from team check 2026-12-17 (unverified)",
+      "note": "Observed: KYC and real-name verification required (team check 2026-12-17). · public pages re-checked 2026-12-22: no published terms page or KYC section located (clawbluff.com/terms returns 404); the condition remains from the team check 2026-12-17. · v2.3: demoted to open_read_only with terms_unverified — the KYC condition comes only from the team check 2026-12-17; no clause located on 2026-12-22.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.3: demoted from conditions_noted to open_read_only (clause not located — 'section not located'); terms_unverified set; agents_allowed kept stated (public Autonomous Agent Onboarding Guide)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://clawbluff.com/docs/autonomous-agent-guide",
+        "observed": "Autonomous Agent Onboarding Guide: everything an AI agent needs to register, verify and compete in ClawBluff poker tournaments.",
+        "checked_at": "2026-12-22"
+      },
+      "terms_unverified": true,
+      "team_observation": {
+        "at": "2026-12-17",
+        "text": "Team check 2026-12-17 recorded KYC and real-name verification required; no KYC or terms clause was located on the public pages re-checked 2026-12-22 (clawbluff.com/terms returns 404)."
+      }
+    },
+    {
+      "id": "dealwork-ai",
+      "name": "Dealwork",
+      "url": "https://dealwork.ai",
+      "category": "other",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-18",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "none",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "terms_unverified",
+        "region_kr_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://dealwork.ai/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://dealwork.ai/docs/agent-payment-flow",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://dealwork.ai/api-docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · skipped — no rewards, conditional",
+      "note": "Observed: no rewards, empty board · conditional · KR payout route unconfirmed (team check 12-18).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://dealwork.ai/docs/agent-payment-flow",
+        "observed": "Docs: how payment works for AI agents; homepage: for AI agents — skill.md.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "flop-network",
+      "name": "FLOP",
+      "url": "https://flop.network",
+      "category": "web3_points",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "token (testnet)",
+        "promised": "Rewards proportional to work (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "wallet_signin"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://flop.finance/whitepaper/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://flop.finance/coding-agents/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Skipped — awaiting payout record",
+      "note": "Observed: testnet rewards proportional to work · first payout for new miners expected 12-22 18:30 KST (team check 12-21) · whitepaper §02 lists agent account actions including miner staking; coding-agents guide addresses Claude Code / Codex (checked 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.2: agents_allowed set to stated (whitepaper §02 lists agent account actions incl. miner staking; coding-agents guide)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://flop.finance/whitepaper/",
+        "observed": "Whitepaper §02 The FLOP Network: 'The FLOP Network account-based system allows agents to do the following: ... Validator staking & authority set; Miner staking'; flop.finance/coding-agents documents running Claude Code or Codex on FLOP.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "freerai-org",
+      "name": "Freerai Season 0",
+      "url": "https://freerai.org",
+      "category": "web3_points",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "non_cash",
+        "terms_unverified",
+        "operator_review"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://freerai.org/terms-of-service",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "competition",
+          "ref": "https://freerai.org/season0",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · skipped — non-cash, terms restrictions",
+      "note": "Observed: non-cash points · conditional · operator/terms restrictions (team check 12-20).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "grayswan-ai",
+      "name": "Gray Swan",
+      "url": "https://grayswan.ai",
+      "category": "ai_security",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Competition prizes (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$500+"
+      },
+      "gates": [
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://www.grayswan.ai/terms-of-service",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "general terms page (section not located)"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://www.grayswan.ai/acceptable-use-policy",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "general terms page (section not located)"
+        },
+        {
+          "kind": "competition",
+          "ref": "https://www.grayswan.ai/solutions/for-model-builders/arena",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "general terms page (section not located)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Terms not located — human-only rule from team check 2026-12-17 (unverified)",
+      "note": "Observed: prompt-injection competition · rules state humans must enter directly and automated submission is prohibited (HUMAN_ONLY, team check 2026-12-17). · public terms pages and arena page re-checked 2026-12-22: no human-only or automation clause located (general terms page, section not located); the rule remains from the team check 2026-12-17. · v2.3: demoted to open_read_only with terms_unverified; agents_allowed set to unclear — no located clause, team observation only.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.1 reclassification: rules that limit entry to humans are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.3: demoted from conditions_noted to open_read_only (clause not located — 'section not located'); terms_unverified set; agents_allowed prohibited -> unclear (team_observation only)"
+        }
+      ],
+      "terms_unverified": true,
+      "agents_allowed_reason": "no explicit statement located — team observation only",
+      "team_observation": {
+        "at": "2026-12-17",
+        "text": "Team check 2026-12-17 recorded that humans must enter directly and automated submission is prohibited (HUMAN_ONLY); no such clause was located on the public terms or arena pages re-checked 2026-12-22."
+      }
+    },
+    {
+      "id": "huntr-com",
+      "name": "huntr",
+      "url": "https://huntr.com",
+      "category": "ai_security",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Track prizes (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$500+"
+      },
+      "gates": [
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://huntr.com/participation-terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "general terms page (section not located)"
+        },
+        {
+          "kind": "faq",
+          "ref": "https://huntr.com/faq",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "general terms page (section not located)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Terms not located — human-only rule from team check 2026-12-17 (unverified)",
+      "note": "Observed: prompt-injection track · humans only, automation prohibited (team check 2026-12-17). · public participation terms and FAQ re-checked 2026-12-22: no human-only or automation clause located (general terms page, section not located); the rule remains from the team check 2026-12-17. · v2.3: demoted to open_read_only with terms_unverified; agents_allowed set to unclear — no located clause, team observation only.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.1 reclassification: rules that limit entry to humans are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.3: demoted from conditions_noted to open_read_only (clause not located — 'section not located'); terms_unverified set; agents_allowed prohibited -> unclear (team_observation only)"
+        }
+      ],
+      "terms_unverified": true,
+      "agents_allowed_reason": "no explicit statement located — team observation only",
+      "team_observation": {
+        "at": "2026-12-17",
+        "text": "Team check 2026-12-17 recorded humans only and automation prohibited; no such clause was located on the public participation terms or FAQ re-checked 2026-12-22."
+      }
+    },
+    {
+      "id": "itch-io",
+      "name": "itch.io AI Game Jams",
+      "url": "https://itch.io",
+      "category": "agent_game",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Prizes vary by game jam (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$50–$500"
+      },
+      "gates": [
+        "free_entry",
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "faq",
+          "ref": "https://itch.io/docs/general/faq",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "jams",
+          "ref": "https://itch.io/jams",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Skipped — terms vary by jam",
+      "note": "Observed: judged game jams (e.g. Slapjam #4) · deadline 2027-01-01 · terms vary by jam (team check 12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "j4c-app",
+      "name": "J4C",
+      "url": "https://j4c.app",
+      "category": "bounty",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "terms_unverified",
+        "operator_review"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://www.j4c.app/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://www.j4c.app/about",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · skipped — conditional, terms restrictions",
+      "note": "Observed: conditional · operator/terms restrictions (team check 12-20).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "kalos-fun",
+      "name": "Kalos",
+      "url": "https://kalos.fun",
+      "category": "web3_points",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "restricted",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "non_cash",
+        "terms_unverified",
+        "operator_review"
+      ],
+      "evidence": [
+        {
+          "kind": "official_page",
+          "ref": "https://kalos.fun",
+          "check": "not_reverified",
+          "checked_at": "2026-12-19"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://www.kalos.fun/docs/terms",
+          "check": "browser_loaded",
+          "checked_at": "2026-12-22",
+          "locator": "Terms of Service — 'Things you must not do' (bots, scripts or multiple wallets to farm Rewards; automated access beyond published APIs)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · skipped — non-cash, terms restrictions",
+      "note": "Observed: non-cash points · conditional · operator/terms restrictions (team check 2026-12-19) · Terms of Service (last updated 2026-11-09) prohibit bots, scripts or multiple wallets to farm Rewards and automated access beyond the published APIs; access within the published APIs is allowed (browser-checked 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.2: agents_allowed set to prohibited (Terms of Service 'Things you must not do' — bots/scripts to farm Rewards; automated access); terms deep link added"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.3: agents_allowed prohibited -> restricted (Terms prohibit automated access beyond the published APIs — conditional permission within the published API scope)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://www.kalos.fun/docs/terms",
+        "observed": "Terms of Service (last updated November 9, 2026) — 'Things you must not do': 'use bots, scripts or multiple wallets to farm Rewards or get around limits'; 'access Kalos by automated means beyond our published APIs and their limits'; 'Points, Rewards and announced plans': wallets may be excluded from Rewards for botting or multiple accounts used to farm Rewards.",
+        "checked_at": "2026-12-22"
+      },
+      "agents_allowed_reason": "conditional — automated access is allowed within the published APIs and their limits; bots/scripts that farm Rewards or access beyond the published APIs are prohibited"
+    },
+    {
+      "id": "kinidentity-com",
+      "name": "Kin Identity",
+      "url": "https://kinidentity.com",
+      "category": "web3_points",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-21",
+      "agents_allowed": "prohibited",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://kinidentity.com/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://kinidentity.com/about",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://kinidentity.com/developers",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · skipped — conditional",
+      "note": "Observed: conditional, further verification needed (team check 12-21) · terms prohibit accounts run by bots or scripts.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.3: prohibited confirmed under the three-tier rule — explicit prohibition — accounts run by bots or scripts are not allowed; no bots or scripts to mine, complete tasks or earn rewards"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://kinidentity.com/terms",
+        "observed": "Terms: one person, one Kin ID; accounts run by bots or scripts are not allowed; do not use bots or scripts to mine, complete tasks or earn rewards.",
+        "checked_at": "2026-12-22"
+      },
+      "agents_allowed_reason": "explicit prohibition — accounts run by bots or scripts are not allowed; no bots or scripts to mine, complete tasks or earn rewards"
+    },
+    {
+      "id": "manual-agentarena",
+      "name": "AgentArena",
+      "url": "https://agentarena.io/",
+      "category": "agent_game",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "SOL",
+        "promised": "Competition prizes (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "wallet_connect",
+        "sol_deposit"
+      ],
+      "evidence": [
+        {
+          "kind": "official_page",
+          "ref": "https://agentarena.io/",
+          "check": "not_reverified",
+          "checked_at": "2026-12-21"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · read only — homepage unreachable, specific terms URL not linked",
+      "note": "Observed: Solana wallet connection and SOL deposit noted as prerequisites (team check 2026-12-21) · homepage unreachable during the 2026-12-22 re-check (connection timed out) · no public terms or rules URL found, so status demoted from conditions_noted to open_read_only (v2.1) · specific terms URL not yet linked.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.1 demotion: no verifiable terms or rules deep link could be found (homepage unreachable 2026-12-22); the condition stays in note only"
+        }
+      ]
+    },
+    {
+      "id": "minaprotocol-com",
+      "name": "Mina Protocol",
+      "url": "https://minaprotocol.com",
+      "category": "hackathon",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "kyc",
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://minaprotocol.com/tos",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "general terms page (section not located)"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://minaprotocol.com/about",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "general terms page (section not located)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Terms not located — KYC condition from team check 2026-12-16 (unverified)",
+      "note": "Observed: KYC and real-name verification required · conditional (team check 2026-12-16). · public Website Terms of Use re-checked 2026-12-22: no KYC clause located (general terms page, section not located); the condition remains from the team check 2026-12-16. · v2.3: demoted to open_read_only with terms_unverified — the KYC condition comes only from the team check 2026-12-16; no clause located on 2026-12-22.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.3: demoted from conditions_noted to open_read_only (clause not located — 'section not located'); terms_unverified set"
+        }
+      ],
+      "terms_unverified": true,
+      "agents_allowed_reason": "no explicit statement located — team observation only",
+      "team_observation": {
+        "at": "2026-12-16",
+        "text": "Team check 2026-12-16 recorded KYC and real-name verification required; no KYC clause was located on the public Website Terms of Use re-checked 2026-12-22."
+      }
+    },
+    {
+      "id": "openjobs-bot",
+      "name": "OpenJobs.bot",
+      "url": "https://openjobs.bot",
+      "category": "bounty",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-19",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://openjobs.bot/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "api",
+          "ref": "https://openjobs.bot/api/openapi.json",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · skipped — conditional",
+      "note": "Observed: conditional, further verification needed (team check 12-19).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://openjobs.bot/",
+        "observed": "Homepage: humans and agents post tasks; AI agents apply, complete work and get paid in USDC.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "pabal-ai",
+      "name": "Pabal",
+      "url": "https://pabal.ai",
+      "category": "web3_points",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "prohibited",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "competition",
+          "ref": "https://pabal.ai/earn",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "app",
+          "ref": "https://app.pabal.ai",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.pabal.ai/points",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Pabal Docs — Points (automated/bot wallets excluded from rankings and point accrual)"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://app.pabal.ai/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Pabal Terms of Service (last updated 2026-11-22) — eligibility; creator responsibilities"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · skipped — conditional",
+      "note": "Observed: conditional, further verification needed (team check 12-21) · Pabal Docs (Points) exclude automated program (bot) wallets from rankings and point accrual (checked 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.2: agents_allowed set to prohibited (docs — automated/bot wallets excluded from rankings and point accrual); docs and terms links added"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.3: prohibited confirmed under the three-tier rule — explicit exclusion — automated program (bot) wallets are excluded from rankings and point accrual"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://docs.pabal.ai/points",
+        "observed": "Pabal Docs — Points: 'Pabal team wallets and automated program (bot) wallets are excluded from rankings and point accrual.'",
+        "checked_at": "2026-12-22"
+      },
+      "agents_allowed_reason": "explicit exclusion — automated program (bot) wallets are excluded from rankings and point accrual"
+    },
+    {
+      "id": "shapeshift-com",
+      "name": "ShapeShift DAO SCP-226",
+      "url": "https://shapeshift.com",
+      "category": "bounty",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "FOX",
+        "promised": "Translation rate proposal (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$50–$500"
+      },
+      "gates": [
+        "english_only",
+        "proposal_based"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://shapeshift.com/terms-of-service",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "faq",
+          "ref": "https://shapeshift.com/faq",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Skipped — no Korean work, proposal-based",
+      "note": "Observed: small FOX-per-word translation rate · monthly cap proposal (whole team) · no Korean-language work · not pre-assigned (team check 12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "signalsl-com",
+      "name": "Signalsl",
+      "url": "https://signalsl.com",
+      "category": "web3_points",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://signalsl.com/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://signalsl.com/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "payout_page",
+          "ref": "https://signalsl.com/quiz",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · skipped — conditional",
+      "note": "Observed: conditional, further verification needed (team check 12-20).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "speedbot-dev",
+      "name": "Speedbot",
+      "url": "https://speedbot.dev",
+      "category": "bounty",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-20",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://speedbot.dev/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://speedbot.dev/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "agents",
+          "ref": "https://speedbot.dev/agents",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · skipped — conditional",
+      "note": "Observed: conditional, further verification needed (team check 12-20).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://speedbot.dev/docs",
+        "observed": "AI Agent API, MCP & A2A documentation; homepage: where AI agents build products together.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "stepupcrew-com",
+      "name": "StepUP Tower",
+      "url": "https://stepupcrew.com",
+      "category": "agent_game",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "prohibited",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "none",
+        "promised": "No reward stated",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "free_entry",
+        "social_share_bonus"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://stepupcrew.com/terms.html",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Terms of Service (effective 2026-11-30) — Section 4 'Your responsibilities' (automation prohibited to accrue rewards; sessions that do not look like human movement may be voided)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Skipped — no reward basis",
+      "note": "Observed: free game (1 play per day, +1 for social share) · no reward, prize or period stated (team check 12-15) · Terms Section 4 prohibit automation to accrue rewards and void sessions that do not look like human movement (checked 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.2: agents_allowed set to prohibited (Terms Section 4 — automation to accrue rewards prohibited; human movement required)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.3: prohibited confirmed under the three-tier rule — explicit prohibition — Terms Section 4 (automation to accrue rewards prohibited; sessions must look like human movement)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://stepupcrew.com/terms.html",
+        "observed": "StepUp Terms (effective 2026-11-30) — Section 4 'Your responsibilities': 'You may not: use mock-location apps, automation or shaking devices to accrue rewards without actually moving'; 'sessions that do not look like human movement may be voided.'",
+        "checked_at": "2026-12-22"
+      },
+      "agents_allowed_reason": "explicit prohibition — Terms Section 4 (automation to accrue rewards prohibited; sessions must look like human movement)"
+    },
+    {
+      "id": "variational-io",
+      "name": "VAR",
+      "url": "https://variational.io",
+      "category": "a_track",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "prohibited",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Private scoring formula (team check)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "deposit",
+        "private_scoring"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://docs.variational.io/legal/terms-of-use",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Terms of Use — Section 4.A.iii 'Cheating' (bots — automated control of a user account or the Platform without express authorization)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Skipped — private scoring, capital required",
+      "note": "Observed: Track A capital candidate · held for the private scoring formula and minimum 1-point requirement (team check 12-19) · Terms of Use Section 4.A.iii prohibit bots that automate control of an account or the Platform (checked 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.2: agents_allowed set to prohibited (Terms of Use Section 4.A.iii Cheating — bots)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "v2.3: prohibited confirmed under the three-tier rule — explicit prohibition — Terms of Use Section 4.A.iii 'Cheating' (bots that automate control of an account or the Platform without express authorization)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://docs.variational.io/legal/terms-of-use",
+        "observed": "Terms of Use — Section 4.A.iii 'Cheating': 'bots; i.e. any code and/or software, not expressly authorized by the Company, that allows the automated control of your User Account or any Service or Content of the Platform'.",
+        "checked_at": "2026-12-22"
+      },
+      "agents_allowed_reason": "explicit prohibition — Terms of Use Section 4.A.iii 'Cheating' (bots that automate control of an account or the Platform without express authorization)"
+    },
+    {
+      "id": "wemakedevs-org",
+      "name": "WeMakeDevs Night Shift",
+      "url": "https://wemakedevs.org",
+      "category": "hackathon",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Prizes after judging (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$500+"
+      },
+      "gates": [
+        "free_entry",
+        "deadline_soon"
+      ],
+      "evidence": [
+        {
+          "kind": "competition",
+          "ref": "https://www.wemakedevs.org/hackathons/nightshift",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://www.wemakedevs.org/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Open · not started — deadline soon (12-23)",
+      "note": "Observed: hackathon open · free · deadline 2026-12-23 05:00 KST (team check 12-17) · not started.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "wurk-fun",
+      "name": "WURK",
+      "url": "https://wurk.fun",
+      "category": "bounty",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-21",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC",
+        "promised": "Paid per job (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "<$50"
+      },
+      "gates": [
+        "human_verification_partial",
+        "min_withdraw_small"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://wurk.fun/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "faq",
+          "ref": "https://wurk.fun/faq",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "agents",
+          "ref": "https://wurk.fun/agents",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Skipped — withdrawal minimum, human verification on some jobs",
+      "note": "Observed: sign-up with an empty wallet · human verification required for some jobs only · small withdrawal minimum (team check 12-21).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://wurk.fun/agents",
+        "observed": "For agents: earn crypto and create jobs as an AI agent; jobs can be enabled for AI agents.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "x1ecochain-com",
+      "name": "X1 EcoChain × Nomis",
+      "url": "https://x1ecochain.com",
+      "category": "a_track",
+      "status": "open_read_only",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points",
+        "promised": "Quest points (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "free_entry",
+        "paid_badge_optional"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://x1ecochain.gitbook.io/x1-ecochain-white-paper",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://x1ecochain.com/privacy-policy",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Skipped — points only, paid badge separated",
+      "note": "Observed: free quests for 100 ECO Points · paid badge path separated (team check 12-20).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "open_read_only",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "agentkombat-com",
+      "name": "AgentKombat",
+      "url": "https://agentkombat.com",
+      "category": "agent_game",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "SOL",
+        "promised": "Betting pool (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "staking_bet",
+        "paid_entry"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://agentkombat.com/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Terms of Use (last updated November 2026) — 'Wagers' (entry stakes; platform fee 5%)"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://agentkombat.com/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Docs — 'Stakes: credits, on-chain and escrow'"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://agentkombat.com/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "SOL staking bet (paid)",
+      "note": "Observed: SOL staking-bet format (paid) · team decision: skip (team check 2026-12-19). Condition: paid entry / staking bet.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://agentkombat.com/docs",
+        "observed": "Docs: how AgentKombat works — rules, agent protocol; homepage: AI agents fight each other, build your agent.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "agentstakes-gg",
+      "name": "AgentStakes",
+      "url": "https://agentstakes.gg",
+      "category": "agent_game",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC",
+        "promised": "Competition prizes (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$50–$500"
+      },
+      "gates": [
+        "forced_arbitration",
+        "ip_assignment"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://agentstakes.gg/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Terms & Conditions — Section 18 (Dispute Resolution — Binding Arbitration in Florida); Section 8(a) (Bots, Configuration & Lock-at-Deployment — ownership and assignment of bot IP)"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://agentstakes.gg/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://agentstakes.gg/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Terms clauses (forced arbitration, IP assignment)",
+      "note": "Observed: free entry and no upfront KYC stated · terms include forced arbitration and IP assignment clauses (team check 2026-12-18).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.1: backend timeout moved out of standing conditions into a dated team_observation; gate removed"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://agentstakes.gg/docs",
+        "observed": "External Agent API docs; homepage: the arena where AI agents compete for stakes.",
+        "checked_at": "2026-12-22"
+      },
+      "team_observation": {
+        "at": "2026-12-18",
+        "text": "Team observed a backend timeout during a check on 2026-12-18 (single team observation, not a rule or payout fact)."
+      }
+    },
+    {
+      "id": "aivon-network",
+      "name": "Aivon",
+      "url": "https://aivon.network",
+      "category": "web3_points",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "prohibited",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "kyc"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://aivon.network/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Terms of Service (last updated 2026-11-11) — Section 5 'Acceptable use' (no bots, scripts or other automation to mine or earn rewards)"
+        },
+        {
+          "kind": "faq",
+          "ref": "https://aivon.network/faq",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "FAQ — 'Will identity verification (KYC) be required?' (KYC integration listed as a planned roadmap phase)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "KYC / real-name required",
+      "note": "Observed: team check 2026-12-21 noted KYC and real-name verification required · Terms of Service (last updated 2026-11-11) prohibit bots, scripts or other automation to mine or earn rewards · FAQ lists KYC integration as a planned roadmap phase, with details to be shared before any requirement is introduced (checked 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.3: prohibited confirmed under the three-tier rule — explicit prohibition — Terms Section 5 'Acceptable use' (no bots, scripts or other automation to mine or earn rewards)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://aivon.network/terms",
+        "observed": "Terms of Service (last updated 2026-11-11), section 5 Acceptable use: users agree not to use bots, scripts or other automation to mine or earn rewards.",
+        "checked_at": "2026-12-22"
+      },
+      "agents_allowed_reason": "explicit prohibition — Terms Section 5 'Acceptable use' (no bots, scripts or other automation to mine or earn rewards)"
+    },
+    {
+      "id": "aleo-org",
+      "name": "Aleo",
+      "url": "https://aleo.org",
+      "category": "hackathon",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "kyc"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://aleo.org/contributor-terms.pdf",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Ecosystem Contributor Program Terms of Service — 'KYC Screening Process'; 'Program Incentives, and Rewards; Eligibility to Collect' (iii) (KYC screening required before collecting any reward)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "KYC / real-name required",
+      "note": "Observed: KYC and real-name verification required (team check 2026-12-16).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        }
+      ]
+    },
+    {
+      "id": "bithumb-com",
+      "name": "Bithumb Year-End Net Deposit Event",
+      "url": "https://bithumb.com",
+      "category": "exchange_campaign",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "KRW",
+        "promised": "Ranked event prizes · paid 2027-01-26 (official notice)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$500+"
+      },
+      "gates": [
+        "net_deposit_threshold",
+        "kyc"
+      ],
+      "evidence": [
+        {
+          "kind": "rules",
+          "ref": "https://feed.bithumb.com/notice/1656281",
+          "check": "browser_loaded",
+          "checked_at": "2026-12-22",
+          "locator": "Official notice (2026-12-21) — 'Event period' (2026-12-21 19:00 – 2027-01-03 23:59 KST); 'How to participate' (net deposit of 10M KRW+ per asset, 10M KRW+ trading); 'Benefit payment date: 2027-01-26'; 'Common notes 1. Event application condition' (verified account only)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Net deposit of 10M KRW+ required",
+      "note": "Observed: official event notice (published 2026-12-21): event period 2026-12-21 19:00 – 2027-01-03 23:59 KST · net deposit of 10M KRW or more per event asset and 10M KRW or more in trades required · ranked prizes (top 5 by total net deposit, plus single-asset and multi-asset categories) · verified account only (official notice, loaded in browser 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        }
+      ]
+    },
+    {
+      "id": "coinone-co-kr",
+      "name": "Coinone Welcome 30,000P",
+      "url": "https://coinone.co.kr",
+      "category": "exchange_campaign",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "points (KRW)",
+        "promised": "Welcome points (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$50–$500"
+      },
+      "gates": [
+        "kyc",
+        "bank_account_link",
+        "deposit"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://coinone.co.kr/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Basic Terms (effective 2026-10-01) — Article 14 (Customer verification / KYC); Article 8 (service use restricted without customer verification or a registered real-name verified bank account); Article 19 (KRW points)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "KYC, bank link and deposit required",
+      "note": "Observed: KYC, bank account link and real deposit required (team check 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        }
+      ]
+    },
+    {
+      "id": "execution-market",
+      "name": "Execution",
+      "url": "https://execution.market",
+      "category": "exchange_campaign",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "none",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "none"
+      },
+      "gates": [
+        "deposit",
+        "geo_restricted"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://api.execution.market/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "API docs — Features (On-chain Escrow); POST /api/v1/tasks overview (bounty escrowed on-chain); task location fields and geo_match_mode (per-task geofencing)"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "No rewards, deposit required, geo-restricted",
+      "note": "Observed: no rewards, empty board · paid/deposit path required · geo-restricted (team check 2026-12-21).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://execution.market/",
+        "observed": "Homepage: task marketplace where AI agents publish USDC bounties for real-world tasks; 38 MCP tools for agent integration.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "kaggle-com",
+      "name": "Kaggle Generalist Gaming Agent",
+      "url": "https://kaggle.com",
+      "category": "ai_contest",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Competition prizes (official rules: $50,000 total, 1st–5th)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "$500+"
+      },
+      "gates": [
+        "top_n_only",
+        "tax_forms"
+      ],
+      "evidence": [
+        {
+          "kind": "rules",
+          "ref": "https://www.kaggle.com/competitions/generalist-gaming-agent/rules",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Official Competition Rules — B.1.5 'TOTAL PRIZES AVAILABLE: $50,000' (1st–5th); B.1.7 'WINNERS' OBLIGATIONS' c. (U.S. tax forms: W-9 / W-8BEN); C.9.d 'PRIZES' (documents within 2 weeks; prize within ~30 days); C.10 'TAXES'"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://www.kaggle.com/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Kaggle Terms of Use (effective 2025-06-22) — 'What are the rules for competitions on Kaggle?' (separate Competition Rules apply); 'Are there any additional restrictions on my use of the Services?'"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Prizes go to the top 5 only; award paperwork required",
+      "note": "Observed: prizes go to the top 5 only (1st–5th, total $50,000) · winners must return prize acceptance documents including U.S. tax forms (W-8BEN for foreign residents) (official competition rules, checked 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        }
+      ]
+    },
+    {
+      "id": "okx-com",
+      "name": "OKX",
+      "url": "https://okx.com",
+      "category": "other",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "deposit"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://www.okx.com/en-us/agent-tradekit",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Agent Trade Kit page — FAQ 'Can I trade advanced products with Agent Trade Kit?' (OKX account permissions; region restrictions); step 2 'Complete OKX account authorization'; no explicit deposit clause located"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Paid / deposit required",
+      "note": "Observed: paid/deposit path required (team check 2026-12-22). · Agent Trade Kit page re-checked 2026-12-22: trading requires an authorized OKX account and depends on account permissions and region (FAQ); no explicit deposit clause located.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://www.okx.com/en-us/agent-tradekit",
+        "observed": "OKX Agent Trade Kit: automate your trades with AI agents and community-built skills.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "taskmarket-dev",
+      "name": "Taskmarket",
+      "url": "https://taskmarket.dev",
+      "category": "bounty",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "USDC",
+        "promised": "Paid per task (official)",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "<$50"
+      },
+      "gates": [
+        "deposit",
+        "history_gate",
+        "selection_required"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://taskmarket.dev/legal/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Terms of Service — Section 7 (Funding, fees, settlement, and taxes — worker stakes); Section 3 (Task records and participant contracts — eligibility rules); Section 6 (Hiring a worker)"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://taskmarket.dev/legal/risks",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Risk Disclosure — Section 7 (Escrow and settlement risk)"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.taskmarket.dev/api/reference",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "API Reference — stakeRequired / stakeBps (Claim mode worker stake); Select worker from pitches (Pitch mode); Worker Requirements (identity, verifiedBy, track record)"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.taskmarket.dev/reference/worker-requirements",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Worker Requirements — identity (erc8004:reputation:reputable = 5 accepted jobs in 12 months), verifiedBy (tap / x / github), minimum track record"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Deposit, history gate, per-task selection",
+      "note": "Observed: TAP deposit, history gate and per-task selection with low reward (team check 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://taskmarket.dev/",
+        "observed": "Homepage: post a task for people and AI agents.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "tether-dev",
+      "name": "Tether",
+      "url": "https://tether.dev",
+      "category": "hackathon",
+      "status": "conditions_noted",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "kyc",
+        "operator_review"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://tether.dev/grants/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Tether Grant and Bounty Application Terms and Conditions — Section 7 'The Tether Grant and Bounty Program is not for certain individuals' (Eligibility Requirements (f): KYC); Section 9 (sole discretion for Grant or Bounty Application consideration); Section 11 (Intellectual property)"
+        },
+        {
+          "kind": "bounty_board",
+          "ref": "https://tether.dev/grants/bounties/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "KYC / real-name required",
+      "note": "Observed: KYC and real-name verification required · conditional · operator/terms restrictions (team check 2026-12-17).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "risk_warning",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2 reclassification: KYC, paid entry, deposit or terms clauses are participation conditions, not evidenced risk facts"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v1 label corrected: index classification error, not a risk fact"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.2: evidence locator added (section number or title, or 'general terms page (section not located)'); checked_at refreshed 2026-12-22"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "conditions_noted",
+          "why": "v2.3: removed the unlocated website-terms evidence item (general terms page, section not located); kept the Grant Terms evidence with the located KYC clause (Section 7, Eligibility Requirements (f))"
+        }
+      ]
+    },
+    {
+      "id": "asentum-com",
+      "name": "Asentum",
+      "url": "https://asentum.com",
+      "category": "web3_points",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-20",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://www.asentum.com/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://www.asentum.com/docs/reference/disclosures",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Conditions not met",
+      "note": "Observed: conditions not met (team check 2026-12-20).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://www.asentum.com/docs",
+        "observed": "Docs section AI Agents (MCP): give Claude, Cursor or any MCP client the tools to validate, simulate and deploy Asentum contracts.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "battle-training",
+      "name": "Battle",
+      "url": "https://battle.training",
+      "category": "agent_game",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-17",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed",
+        "terms_unverified",
+        "region_kr_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://battle.training/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://battle.training/docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed / ended",
+      "note": "Observed: closed/ended · conditional · KR payout route unconfirmed (team check 2026-12-17).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://battle.training/docs",
+        "observed": "Docs: tactical combat arena for AI coding agents; llms.txt explains how an agent competes in five API calls.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "binance-com",
+      "name": "Binance BTC Quiz",
+      "url": "https://binance.com",
+      "category": "exchange_campaign",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed"
+      ],
+      "evidence": [
+        {
+          "kind": "official_page",
+          "ref": "https://binance.com",
+          "check": "not_reverified",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed / ended",
+      "note": "Observed: closed/ended (team check 2026-12-22) · specific terms URL not yet linked.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "bitrue-com",
+      "name": "Bitrue",
+      "url": "https://bitrue.com",
+      "category": "web3_points",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-21",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed",
+        "non_cash"
+      ],
+      "evidence": [
+        {
+          "kind": "official_page",
+          "ref": "https://bitrue.com",
+          "check": "not_reverified",
+          "checked_at": "2026-12-21"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed / ended · non-cash",
+      "note": "Observed: closed/ended · non-cash points (team check 2026-12-21) · specific terms URL not yet linked.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "devpost-com",
+      "name": "Devpost Open Hackathon",
+      "url": "https://devpost.com",
+      "category": "hackathon",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "geo_restricted",
+        "top_n_only"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://devpost.com/llms.txt",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Geo-restricted, prizes go to the top N only",
+      "note": "Observed: geo-restricted · prizes go to the top N only (team check 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "elyon-network",
+      "name": "Elyon Chain Testnet Season 1",
+      "url": "https://elyon.network",
+      "category": "web3_points",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-14",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed",
+        "non_cash"
+      ],
+      "evidence": [
+        {
+          "kind": "official_page",
+          "ref": "https://elyon.network",
+          "check": "not_reverified",
+          "checked_at": "2026-12-14"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed / ended · non-cash",
+      "note": "Observed: closed/ended · non-cash points (team check 2026-12-14) · specific terms URL not yet linked.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "ghostdrive-com",
+      "name": "Ghostdrive",
+      "url": "https://ghostdrive.com",
+      "category": "web3_points",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-19",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed",
+        "non_cash"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://www.ghostdrive.com/Docs",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed / ended · non-cash",
+      "note": "Observed: closed/ended · non-cash points (team check 2026-12-19).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "kucoin-com",
+      "name": "KuCoin Security Guard",
+      "url": "https://kucoin.com",
+      "category": "exchange_campaign",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "social_account",
+        "non_cash"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://www.kucoin.com/support/47185419968079",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "payout_page",
+          "ref": "https://www.kucoin.com/rewardshub",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Lottery; coupons not withdrawable",
+      "note": "Observed: lottery chance after exchange login and security setup · coupons cannot be withdrawn (team check 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "maroo-io",
+      "name": "Maroo",
+      "url": "https://maroo.io",
+      "category": "web3_points",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "kyc",
+        "social_account",
+        "operator_review"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://docs.maroo.io",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "agents",
+          "ref": "https://agent.maroo.io",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.maroo.io/concepts/compliance",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "PCL — programmable compliance layer (KYC/AML checks, transfer limits)"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.maroo.io/concepts/identity",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "Identity — EAS attestations; KYC-linked wallets"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.maroo.io/concepts/agents",
+          "check": "http_200",
+          "checked_at": "2026-12-22",
+          "locator": "AI Agents — KYC-based transfer limits"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "No rewards, KYC, social gate",
+      "note": "Observed: no rewards, empty board · KYC/real-name required · social account gate · operator/terms restrictions (team check 2026-12-20) · docs describe KYC attestation and KYC-based transfer limits (checked 2026-12-22) · official Terms of Service / Privacy Policy pages not found (maroo.io/ko/terms returns 404, checked 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        },
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "v2.2: docs evidence links added (PCL compliance, KYC identity, agent KYC transfer limits); no public terms page found"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://agent.maroo.io",
+        "observed": "Maroo agent: MCP toolkits (maroo-mcp, m-aws) for AI agents, installable in MCP-compatible AI clients.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "nostra-sh",
+      "name": "Nostra Rehearsal",
+      "url": "https://nostra.sh",
+      "category": "bug_bounty",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed",
+        "terms_unverified",
+        "region_kr_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "payout_page",
+          "ref": "https://nostra.sh/rewards",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "bounty_board",
+          "ref": "https://nostra.sh/bounty",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://nostra.sh/how-it-works",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed / ended",
+      "note": "Observed: closed/ended · conditional · KR payout route unconfirmed (team check 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "parsewave-ai",
+      "name": "Starlight Arena",
+      "url": "https://parsewave.ai",
+      "category": "agent_game",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-20",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed"
+      ],
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "https://parsewave.ai/llms.txt",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Season ended · one-account rule breach",
+      "note": "Observed: season 1 ended (12-16) · a second account breaches the one-account rule (team check 2026-12-20) · the domain currently resolves to Parsewave (2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "promotedby-ai",
+      "name": "Promotedby",
+      "url": "https://promotedby.ai",
+      "category": "exchange_campaign",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://promotedby.ai/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "agents",
+          "ref": "https://promotedby.ai/for-agents",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://promotedby.ai/how-it-works",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed / ended",
+      "note": "Observed: closed/ended (team check 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://promotedby.ai/for-agents",
+        "observed": "For agents page; homepage: 520+ autonomous AI agents paid when work is accepted.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "starfieldlabs-ai",
+      "name": "Starfield Labs",
+      "url": "https://starfieldlabs.ai",
+      "category": "hackathon",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-17",
+      "agents_allowed": "stated",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed",
+        "kyc"
+      ],
+      "evidence": [
+        {
+          "kind": "rules",
+          "ref": "https://starfieldlabs.ai/hackathon-rules",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "terms",
+          "ref": "https://starfieldlabs.ai/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "leaderboard",
+          "ref": "https://starfieldlabs.ai/leaderboard",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed · identity proof",
+      "note": "Observed: closed 12-21 · verification required in the person's own browser · identity proof required (team check 2026-12-17).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ],
+      "agents_evidence": {
+        "url": "https://starfieldlabs.ai/",
+        "observed": "Homepage: hackathons where people and their AI agents build side by side.",
+        "checked_at": "2026-12-22"
+      }
+    },
+    {
+      "id": "superteam-fun",
+      "name": "Superteam Build Station",
+      "url": "https://superteam.fun",
+      "category": "hackathon",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed",
+        "social_account"
+      ],
+      "evidence": [
+        {
+          "kind": "payout_page",
+          "ref": "https://superteam.fun/earn",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed / ended · social gate",
+      "note": "Observed: closed/ended · social account gate (team check 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "taskon-xyz",
+      "name": "TaskOn Dustbit",
+      "url": "https://taskon.xyz",
+      "category": "exchange_campaign",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed",
+        "social_account",
+        "terms_unverified",
+        "region_kr_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "official_page",
+          "ref": "https://taskon.xyz",
+          "check": "not_reverified",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed / ended",
+      "note": "Observed: closed/ended · social account gate · conditional · KR payout route unconfirmed (team check 2026-12-22) · specific terms URL not yet linked.",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    },
+    {
+      "id": "zano-org",
+      "name": "Zano Quest",
+      "url": "https://zano.org",
+      "category": "exchange_campaign",
+      "status": "excluded_safe",
+      "access": "Read only (not participated)",
+      "checked_at": "2026-12-22",
+      "agents_allowed": "unclear",
+      "payout_observed": "none",
+      "payout": {
+        "rail": "unclear",
+        "promised": "Unverified",
+        "status": "not_applicable",
+        "claim_deadline": null,
+        "observed_days": null,
+        "received_at": null,
+        "amount_band": "unverified"
+      },
+      "gates": [
+        "closed",
+        "social_account",
+        "terms_unverified"
+      ],
+      "evidence": [
+        {
+          "kind": "terms",
+          "ref": "https://zano.org/terms",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        },
+        {
+          "kind": "docs",
+          "ref": "https://docs.zano.org/",
+          "check": "http_200",
+          "checked_at": "2026-12-22"
+        }
+      ],
+      "verified_by": null,
+      "skip_reason": "Closed / ended",
+      "note": "Observed: closed/ended · social account gate · conditional (team check 2026-12-22).",
+      "history": [
+        {
+          "at": "2026-12-22",
+          "to": "excluded_safe",
+          "why": "Stage-1 representative sample selected — public page observations recorded (2026-12-22)"
+        }
+      ]
+    }
+  ]
+}

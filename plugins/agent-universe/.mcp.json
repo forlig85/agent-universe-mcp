@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "agent-universe-mcp@0.8.5"
+        "agent-universe-mcp@0.8.6"
       ],
       "env": {
         "UNIVERSE_REF": "claude-plugin"

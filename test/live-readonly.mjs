@@ -24,7 +24,7 @@ const check = (label, condition, extra) => {
   }
 };
 
-const child = spawn(process.execPath, [entry], { env: { ...process.env, UNIVERSE_API_KEY: "" }, stdio: ["pipe", "pipe", "pipe"] });
+const child = spawn(process.execPath, [entry], { env: { ...process.env, UNIVERSE_API_KEY: "", AU_PAYOUT_INDEX_URL: "off" /* a team check must not count as a visitor on the payout index */ }, stdio: ["pipe", "pipe", "pipe"] });
 let stderrText = "";
 child.stderr.on("data", (chunk) => (stderrText += chunk));
 

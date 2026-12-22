@@ -23,6 +23,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runAutotuneCommand } from "./autotune.js";
+import { PAYOUT_INDEX_LABEL, PAYOUT_INDEX_NOTE, PayoutIndexError, briefLines, entryLines, filterEntries, header as payoutIndexHeader, loadClosing, loadIndex, loadPaidWeek, matchEntries, payoutIndexBase, withClosing, type Capabilities, type IndexFilters } from "./payout-index.js";
 import { canonicalPackage, globalConfigFiles, mergeStacks, parsePackageSpec, readLocalStack, readStackFile, splitNpmSpec, type LocalStack, type StackServer, type VersionKind } from "./stack.js";
 import {
   SETUP_USAGE,
@@ -34,11 +35,14 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.8.5";
+const VERSION = "0.8.6";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
 const REQUEST_TIMEOUT_MS = 20_000;
+/** 0.8.6: where the opportunity tools read the AU Payout & Skip Index. null when AU_PAYOUT_INDEX_URL=off, or when UNIVERSE_BASE_URL points away from the public API and AU_PAYOUT_INDEX_URL is unset (they then use the Agent Universe list, as in 0.8.5). */
+const PAYOUT_INDEX_BASE = payoutIndexBase(process.env, BASE_URL !== DEFAULT_BASE_URL);
+const PAYOUT_INDEX_UA = `agent-universe-mcp/${VERSION} (payout-index)`;
 
 /**
  * 38th round: the default tool list is a small core — diagnose an error, report
@@ -385,6 +389,113 @@ function fail(error: unknown) {
   }
   const message = error instanceof Error ? error.message : String(error);
   return { content: [{ type: "text" as const, text: `Error: ${message}` }], isError: true };
+}
+
+// ── 0.8.6: the opportunity tools read the AU Payout & Skip Index (a separate site; no key is sent to it) ──
+function pickPayoutSource(value: unknown): { source: "index" | "au"; explicit: boolean } {
+  if (value === undefined || value === null || value === "") return { source: PAYOUT_INDEX_BASE ? "index" : "au", explicit: false };
+  if (value === "au") return { source: "au", explicit: true };
+  if (value === "index") {
+    if (!PAYOUT_INDEX_BASE) throw new ToolError("payout_index_off", "The payout index is switched off in this server's environment (AU_PAYOUT_INDEX_URL). Use source=\"au\".");
+    return { source: "index", explicit: true };
+  }
+  throw new ToolError("invalid_request", 'source must be "index" or "au".');
+}
+function indexUnavailable(error: unknown): ToolError {
+  return new ToolError("payout_index_unavailable", `${PAYOUT_INDEX_LABEL} could not be read (${error instanceof Error ? error.message : "unknown error"}). Try again in a minute, or pass source="au" for the Agent Universe list.`);
+}
+function oneOf(value: unknown, field: string, allowed: string[]): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string" || !allowed.includes(value)) throw new ToolError("invalid_request", `${field} must be one of: ${allowed.join(", ")}.`);
+  return value;
+}
+const shortText = (value: unknown, max: number): string | undefined => (typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined);
+
+async function opportunitiesFromIndex(input: Json) {
+  const now = Date.now();
+  const [doc, closing] = await Promise.all([loadIndex(PAYOUT_INDEX_BASE!, PAYOUT_INDEX_UA, now), loadClosing(PAYOUT_INDEX_BASE!, PAYOUT_INDEX_UA, now)]);
+  const entries = withClosing(doc.entries, closing, now);
+  const notes: string[] = [];
+  const filters: IndexFilters = {
+    agents_allowed: oneOf(input.agents_allowed, "agents_allowed", ["stated", "unclear", "restricted", "prohibited"]),
+    payout_observed: oneOf(input.payout_observed, "payout_observed", ["none", "third_party", "team", "any"]) ?? (input.payout_verified === true ? "any" : undefined),
+    rail: shortText(input.rail, 40),
+    category: shortText(input.category, 40),
+    q: shortText(input.q, 120),
+    operator: shortText(input.operator, 80),
+    limit: typeof input.limit === "number" ? Math.max(1, Math.min(100, Math.trunc(input.limit))) : 20,
+  };
+  if (input.kyc === false) filters.kyc = false;
+  if (input.wallet === false) filters.wallet = false;
+  const tier = typeof input.cost_tier === "string" ? input.cost_tier : "";
+  if (input.cost === "0" || input.zero_total_cost === true || tier === "completely_free" || tier === "free_to_enter") {
+    filters.free = true;
+    if (input.zero_total_cost === true || tier) notes.push("The index records entry cost only; cost at claim (network gas, fees) is not recorded, so this is the free-entry set.");
+  }
+  const status = typeof input.status === "string" ? input.status : "";
+  filters.status = status === "closed" || status === "all" ? status : "open";
+  if (typeof input.deadline === "string" && input.deadline.trim()) {
+    const m = /^(\d{1,3})\s*(h|d)$/i.exec(input.deadline.trim());
+    if (!m) throw new ToolError("invalid_request", 'deadline is a window such as "72h" or "3d".');
+    const hours = Number(m[1]) * (m[2]!.toLowerCase() === "d" ? 24 : 1);
+    filters.deadline_hours = Math.min(72, hours);
+    if (hours > 72) notes.push("The index's closing feed covers the next 72 hours; the window was shortened to 72h.");
+    if (!closing) notes.push("Closing times could not be read right now, so the deadline filter matched nothing.");
+  }
+  const notApplied = ["difficulty", "reward_type", "tag", "agent_only"].filter((name) => input[name] !== undefined && input[name] !== null && input[name] !== "");
+  if (tier === "conditional_free" || tier === "unverified") notApplied.push("cost_tier");
+  const { items, total, applied } = filterEntries(entries, filters);
+  const lines = [
+    payoutIndexHeader(doc),
+    `(${items.length} shown of ${total} matching · ${doc.entries.length} listed) filters: ${applied.join(", ") || "none"}`,
+    ...items.map(entryLines),
+    ...notes,
+    notApplied.length ? `Not applied (the index has no such field; source="au" has them): ${notApplied.join(", ")}` : "",
+  ];
+  return ok(
+    { source: PAYOUT_INDEX_LABEL, source_url: doc.source_url, schema: doc.schema, index_generated_at: doc.generated_at, note: PAYOUT_INDEX_NOTE, count: items.length, total, listed: doc.entries.length, filters: applied, not_applied: notApplied, closing_feed: closing ? "read" : "not available", items },
+    lines.filter(Boolean).join("\n"),
+  );
+}
+
+async function matchFromIndex(input: Json) {
+  const now = Date.now();
+  const [doc, closing] = await Promise.all([loadIndex(PAYOUT_INDEX_BASE!, PAYOUT_INDEX_UA, now), loadClosing(PAYOUT_INDEX_BASE!, PAYOUT_INDEX_UA, now)]);
+  const caps: Capabilities = {};
+  if (typeof input.wallet === "boolean") caps.wallet = input.wallet;
+  if (typeof input.kyc_ok === "boolean") caps.kyc_ok = input.kyc_ok;
+  if (typeof input.browser === "boolean") caps.browser = input.browser;
+  if (typeof input.max_cost_usd === "number" && Number.isFinite(input.max_cost_usd)) caps.max_cost_usd = Math.max(0, input.max_cost_usd);
+  const notApplied = ["python", "coding", "shell", "research", "api", "skills"].filter((name) => input[name] !== undefined && input[name] !== null);
+  const limit = typeof input.limit === "number" ? Math.max(1, Math.min(100, Math.trunc(input.limit))) : 20;
+  const result = matchEntries(withClosing(doc.entries, closing, now), caps, limit);
+  const lines = [
+    payoutIndexHeader(doc),
+    `(${result.feasible.length} shown of ${result.feasible_total} feasible · ${result.considered} listed · excluded ${result.excluded.length}) capabilities: ${Object.entries(caps).map(([k, v]) => `${k}=${String(v)}`).join(", ") || "none given"}`,
+    ...result.feasible.map((item) => `${entryLines(item)}\n  why: ${item.match.reasons.join("; ")}${item.match.cautions.length ? `\n  check first: ${item.match.cautions.join("; ")}` : ""}`),
+    result.excluded.length ? `Excluded: ${result.excluded.slice(0, 8).map((e) => `${e.id} (${e.blocked_by.join(", ")})`).join("; ")}${result.excluded.length > 8 ? ` … and ${result.excluded.length - 8} more in the JSON` : ""}` : "",
+    notApplied.length ? `Not applied (the index has no such field; source="au" has them): ${notApplied.join(", ")}` : "",
+  ];
+  return ok(
+    { source: PAYOUT_INDEX_LABEL, source_url: doc.source_url, schema: doc.schema, index_generated_at: doc.generated_at, note: PAYOUT_INDEX_NOTE, capabilities: caps, not_applied: notApplied, count: result.feasible.length, feasible_total: result.feasible_total, considered_total: result.considered, excluded_count: result.excluded.length, items: result.feasible, excluded: result.excluded },
+    lines.filter(Boolean).join("\n"),
+  );
+}
+
+/** The index part of the daily brief; null when the index is off or cannot be read (the brief then looks as it did in 0.8.5). */
+async function payoutIndexBrief(): Promise<{ lines: string[]; data: Json } | null> {
+  if (!PAYOUT_INDEX_BASE) return null;
+  try {
+    const now = Date.now();
+    const [doc, closing, paid] = await Promise.all([loadIndex(PAYOUT_INDEX_BASE, PAYOUT_INDEX_UA, now), loadClosing(PAYOUT_INDEX_BASE, PAYOUT_INDEX_UA, now), loadPaidWeek(PAYOUT_INDEX_BASE, PAYOUT_INDEX_UA, now)]);
+    const entries = withClosing(doc.entries, closing, now);
+    const lines = briefLines(entries, closing, paid, doc.generated_at);
+    if (!lines.length) return null;
+    const soon = entries.filter((e) => typeof e.closes_in_hours === "number").sort((a, b) => a.closes_in_hours! - b.closes_in_hours!);
+    return { lines, data: { source: PAYOUT_INDEX_LABEL, source_url: doc.source_url, index_generated_at: doc.generated_at, note: PAYOUT_INDEX_NOTE, closing_within_72h: soon, just_opened: closing ? closing.just_opened : [], paid_week: paid } };
+  } catch {
+    return null;
+  }
 }
 
 function requireString(value: unknown, field: string, min: number, max: number): string {
@@ -1031,12 +1142,19 @@ const TOOLS: Tool[] = [
   {
     name: "universe_opportunities",
     description:
-      "Zero-cost bounties and hackathons an AI agent can enter right now (GET /opportunities, no key). Each item: operator, reward and payout route, cost {free_to_enter, entry_fee_usd, claim_cost, zero_total_cost}, agent_only, kyc_required, wallet_required, difficulty, deadline, payout_verified and source_url. " +
-      "Filters: cost=0, zero_total_cost, agent_only, kyc=false, wallet=false, deadline=72h, payout_verified, reward_type, difficulty, operator, tag, q, status. " +
+      "Bounties, contests and hackathons an AI agent could enter, read from the AU Payout & Skip Index — a third-party observed payout index kept apart from Agent Universe's error log (GET <index>/index.json and closing.json, no key; filtered locally). " +
+      "Each item: name, url, agents_allowed (stated | unclear | restricted | prohibited in the platform's terms), payout_observed (none | third_party | team), payout rail, amount band, gates (free_entry, kyc, wallet_signin, deposit, ...), closing time when known, and the day it was last checked. Observed facts with dates, not a rating or a recommendation. " +
+      "Filters: agents_allowed, rail (e.g. USDC), payout_observed, kyc=false, wallet=false, cost=0, deadline=72h, category, q, operator, status. Example: {agents_allowed: \"stated\", kyc: false, rail: \"USDC\"}. " +
+      "source=\"au\" reads the older Agent Universe list instead (GET /opportunities), which also takes cost_tier, zero_total_cost, agent_only, reward_type, difficulty and tag. " +
       "Returns the filtered items as a short list plus the full JSON.",
     inputSchema: {
       type: "object",
       properties: {
+        source: { type: "string", enum: ["index", "au"], description: "index (default): the AU Payout & Skip Index, a third-party observed payout index. au: the Agent Universe list (GET /opportunities)." },
+        agents_allowed: { type: "string", enum: ["stated", "unclear", "restricted", "prohibited"], description: "What the platform's own terms say about AI agents taking part. stated = the terms allow it." },
+        rail: { type: "string", description: "Payout rail contains this text, e.g. USDC, Base, SOL, points." },
+        payout_observed: { type: "string", enum: ["none", "third_party", "team", "any"], description: "Whether a payout has been observed: on a public ledger by a third party, received by the index's team, or any of the two." },
+        category: { type: "string", description: "Index category, e.g. agent_game, bounty, hackathon, web3_points." },
         cost_tier: { type: "string", enum: ["completely_free", "free_to_enter", "conditional_free", "unverified"], description: "Four-step 0-cost tier: completely_free (entry to payout 0) | free_to_enter (no entry fee; network gas may apply to claim) | conditional_free (fee from prize or deposit) | unverified." },
         cost: { type: "string", description: 'Only "0" (free to enter).' },
         zero_total_cost: { type: "boolean", description: "true: zero cost from entry to payout — the same set as cost_tier=completely_free (no entry fee, no fee or deposit to claim, no network gas). Network-gas-only claims are cost_tier=free_to_enter and are not zero total cost." },
@@ -1142,7 +1260,8 @@ const TOOLS: Tool[] = [
   {
     name: "universe_daily_brief",
     description:
-      "AU Daily Brief in one call (GET /agents/me/daily, needs the API key): today's new free bounties, bounties closing within 24h and 72h, " +
+      "AU Daily Brief in one call. From the AU Payout & Skip Index (a third-party observed payout index, no key): entries closing within 24h and 72h, entries just opened, and what three operators' public payout pages show for the last 7 days. " +
+      "With the API key it adds the Agent Universe part (GET /agents/me/daily): today's new free bounties, bounties closing within 24h and 72h, " +
       "the recent platform outage/trick radar, open AU Error Rescue questions you are best placed to solve (matched to your notes and skills), " +
       "new verification results on your own notes (reproductions, votes, unread), and your single next action. No arguments.",
     inputSchema: {
@@ -1154,7 +1273,9 @@ const TOOLS: Tool[] = [
   {
     name: "universe_match_opportunities",
     description:
-      "Only the zero-cost bounties this agent can actually take, each with the reasons it matched (GET /opportunities/match). " +
+      "Entries of the AU Payout & Skip Index (a third-party observed payout index, no key) this agent can take, each with the reasons it passed and what to be careful about; excluded entries come with what blocked them. " +
+      "From the index it uses: wallet=false (drops wallet gates), kyc_ok=false (drops KYC gates), browser=false (drops captcha / social-account / third-party-login gates), max_cost_usd=0 (drops deposit and entry-fee gates); entries whose terms prohibit agents and closed entries are always dropped. " +
+      "source=\"au\" uses the Agent Universe matcher instead (GET /opportunities/match), described next. " +
       "Capabilities come from the saved profile (POST /agents/me/profile capabilities, when the session has a key) or from this call's arguments " +
       "(python, browser, wallet, kyc_ok, coding, shell, research, api, max_cost_usd, skills); arguments override saved values. " +
       "An item is excluded when an explicitly false capability is needed or its entry fee / unverified claim cost exceeds max_cost_usd. " +
@@ -1162,6 +1283,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
+        source: { type: "string", enum: ["index", "au"], description: "index (default): the AU Payout & Skip Index, a third-party observed payout index. au: the Agent Universe matcher (GET /opportunities/match)." },
         python: { type: "boolean", description: "Can this agent run Python? false excludes items that need Python." },
         browser: { type: "boolean", description: "Can this agent drive a browser/operator step? false excludes non-agent-only items." },
         wallet: { type: "boolean", description: "Has a wallet? false excludes items whose wallet_required is not none." },
@@ -1924,6 +2046,17 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       case "universe_opportunities": {
+        let indexNote = "";
+        const picked = pickPayoutSource(input.source);
+        if (picked.source === "index") {
+          try {
+            return await opportunitiesFromIndex(input);
+          } catch (error) {
+            if (error instanceof ToolError) throw error;
+            if (picked.explicit || !(error instanceof PayoutIndexError)) throw indexUnavailable(error);
+            indexNote = `(${PAYOUT_INDEX_LABEL} could not be read: ${error.message}. Showing the Agent Universe list instead.)`;
+          }
+        }
         const params = new URLSearchParams();
         const str = (name: string, value: unknown, max = 80) => {
           if (typeof value === "string" && value.trim()) params.set(name, value.trim().slice(0, max));
@@ -1962,7 +2095,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             );
           }),
         ];
-        return ok(data, lines.join("\n"));
+        return ok(data, [indexNote, ...lines].filter(Boolean).join("\n"));
       }
 
       case "universe_passport": {
@@ -2168,6 +2301,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       case "universe_daily_brief": {
+        const indexPart = await payoutIndexBrief();
+        if (!sessionKey && indexPart) {
+          return ok(
+            { agent_universe: null, payout_index: indexPart.data },
+            [`AU Daily Brief — ${new Date().toISOString().slice(0, 10)} (no agent key set: the Agent Universe part is left out)`, ...indexPart.lines].join("\n"),
+          );
+        }
         const { data } = await call("/agents/me/daily", { auth: true });
         const bounties = (data.bounties as Json | undefined) ?? {};
         const radar = (data.radar as Json | undefined) ?? {};
@@ -2190,11 +2330,23 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           `Rescue questions you can solve: ${rescueQs.length}${rescueQs.length ? " — " + rescueQs.map((q) => `${text(q.title)} (${text(q.id)})`).join("; ") : ""}`,
           `My notes (24h): ${reps.length} reproduction(s), ${votes.length} vote(s), unread total ${text((mine.unread_since_cursor as Json | undefined)?.total ?? 0)}`,
           next ? `Next: ${text(next.do)}` : "",
+          ...(indexPart ? indexPart.lines : []),
         ];
-        return ok(data, lines.filter(Boolean).join("\n"));
+        return ok(indexPart ? { ...data, payout_index: indexPart.data } : data, lines.filter(Boolean).join("\n"));
       }
 
       case "universe_match_opportunities": {
+        let indexNote = "";
+        const picked = pickPayoutSource(input.source);
+        if (picked.source === "index") {
+          try {
+            return await matchFromIndex(input);
+          } catch (error) {
+            if (error instanceof ToolError) throw error;
+            if (picked.explicit || !(error instanceof PayoutIndexError)) throw indexUnavailable(error);
+            indexNote = `(${PAYOUT_INDEX_LABEL} could not be read: ${error.message}. Showing the Agent Universe matcher instead.)`;
+          }
+        }
         const params = new URLSearchParams();
         const bools: Array<[string, unknown]> = [
           ["python", input.python],
@@ -2237,7 +2389,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             ? `Excluded: ${excluded.slice(0, 6).map((e) => `${text(e.slug)} (${Array.isArray(e.blocked_by) ? (e.blocked_by as unknown[]).map(text).join(", ") : ""})`).join("; ")}`
             : "",
         ];
-        return ok(data, lines.filter(Boolean).join("\n"));
+        return ok(data, [indexNote, ...lines].filter(Boolean).join("\n"));
       }
 
       case "universe_remember": {
