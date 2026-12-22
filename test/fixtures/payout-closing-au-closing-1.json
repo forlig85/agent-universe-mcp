@@ -1,0 +1,449 @@
+{
+  "schema": "au-closing/1",
+  "title": "Closing in 72h / 7d · Just Opened — from the AU Payout & Skip Index",
+  "generated_at": "2026-12-22T13:14:34.715Z",
+  "as_of": "2026-12-22T13:14:34Z",
+  "as_of_kst": "2026-12-22T22:14:34+09:00",
+  "source": {
+    "file": "index.json",
+    "schema": "au-payout-index/2.3",
+    "generated_at": "2026-12-22T21:42:03+09:00",
+    "entries": 80
+  },
+  "windows": {
+    "closing_72h": {
+      "after": "2026-12-22T13:14:34Z",
+      "until": "2026-12-25T13:14:34Z"
+    },
+    "closing_7d": {
+      "after": "2026-12-25T13:14:34Z",
+      "until": "2026-12-29T13:14:34Z"
+    },
+    "just_opened": {
+      "from": "2026-12-15T13:14:34Z",
+      "until": "2026-12-22T13:14:34Z",
+      "basis": "explicit opening/start date stated in index.json"
+    }
+  },
+  "bucket_rule": "Disjoint buckets: closing_72h = (as_of, as_of+72h]; closing_7d = (as_of+72h, as_of+7d]. Everything closing within 7 days = closing_72h + closing_7d.",
+  "method": "Deadlines and opening dates are taken only from dates explicitly written in index.json (note, skip_reason, payout.promised, payout.expected_by_basis). No date is inferred. Short dates (MM-DD) take the year that places them nearest to as_of. Where a timezone is not stated, UTC bounds are given instead of a single instant.",
+  "disclaimer": "Facts extracted from index.json on the date shown. This is not an evaluation, endorsement or recommendation, and it promises no payment. Re-check every deadline and condition on the official page.",
+  "coverage": {
+    "entries_scanned": 80,
+    "entries_with_upcoming_deadline": 12,
+    "entries_without_upcoming_deadline": 68
+  },
+  "counts": {
+    "closing_72h": 1,
+    "closing_7d": 6,
+    "closing_within_7d_all": 7,
+    "just_opened": 1,
+    "opening_72h": 1,
+    "beyond_7d": 5,
+    "claim_deadlines": 1,
+    "unresolved": 0
+  },
+  "closing_72h": [
+    {
+      "id": "wemakedevs-org",
+      "name": "WeMakeDevs Night Shift",
+      "url": "https://wemakedevs.org",
+      "category": "hackathon",
+      "status": "open_read_only",
+      "gates": [
+        "free_entry",
+        "deadline_soon"
+      ],
+      "deadline_raw": "2026-12-23 05:00 KST",
+      "deadline_utc": "2026-12-22T20:00:00.000Z",
+      "deadline_kst": "2026-12-23T05:00:00+09:00",
+      "timezone_stated": true,
+      "precision": "minute",
+      "year_inferred": false,
+      "stated_in": "note",
+      "stated_clause": "deadline 2026-12-23 05:00 KST (team check 12-17)",
+      "matched_keyword": "deadline",
+      "hours_left": 6.8,
+      "bucket": "closing_72h",
+      "index_checked_at": "2026-12-22"
+    }
+  ],
+  "closing_7d": [
+    {
+      "id": "renbu-ai",
+      "name": "Renbu",
+      "url": "https://renbu.ai/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "gates": [
+        "free_entry",
+        "third_party_login"
+      ],
+      "deadline_raw": "2026-12-25 23:59 KST",
+      "deadline_utc": "2026-12-25T14:59:00.000Z",
+      "deadline_kst": "2026-12-25T23:59:00+09:00",
+      "timezone_stated": true,
+      "precision": "minute",
+      "year_inferred": false,
+      "stated_in": "note",
+      "stated_clause": "closes 2026-12-25 23:59 KST.",
+      "matched_keyword": "closes",
+      "hours_left": 73.7,
+      "bucket": "closing_7d",
+      "index_checked_at": "2026-12-22",
+      "other_stated_deadlines": [
+        {
+          "deadline_raw": "2026-12-27 14:59 UTC",
+          "deadline_utc": "2026-12-27T14:59:00.000Z",
+          "deadline_kst": "2026-12-27T23:59:00+09:00",
+          "timezone_stated": true,
+          "precision": "minute",
+          "year_inferred": false,
+          "stated_in": "payout.expected_by_basis",
+          "stated_clause": "Snake ends 2026-12-27 14:59 UTC (qualifier 2026-12-25 14:59 UTC)",
+          "matched_keyword": "ends",
+          "hours_left": 121.7
+        },
+        {
+          "deadline_raw": "2026-12-28 14:59 UTC",
+          "deadline_utc": "2026-12-28T14:59:00.000Z",
+          "deadline_kst": "2026-12-28T23:59:00+09:00",
+          "timezone_stated": true,
+          "precision": "minute",
+          "year_inferred": false,
+          "stated_in": "payout.expected_by_basis",
+          "stated_clause": "Corgi ends 2026-12-28 14:59 UTC",
+          "matched_keyword": "ends",
+          "hours_left": 145.7
+        }
+      ]
+    },
+    {
+      "id": "chipzen-ai",
+      "name": "Chipzen",
+      "url": "https://chipzen.ai/",
+      "category": "agent_game",
+      "status": "participation_not_public",
+      "gates": [
+        "free_entry"
+      ],
+      "deadline_raw": "12-26",
+      "deadline_utc": null,
+      "deadline_kst": null,
+      "timezone_stated": false,
+      "precision": "date",
+      "year_inferred": true,
+      "stated_in": "note",
+      "stated_clause": "Observed: team record shows season 20 registration (round robin 12-23 to 12-26)",
+      "matched_keyword": "range_end",
+      "earliest_utc_if_kst": "2026-12-25T15:00:00.000Z",
+      "latest_utc_if_utc": "2026-12-26T23:59:59.000Z",
+      "hours_left_range": [
+        73.8,
+        106.8
+      ],
+      "bound_note": "both bounds within 7 days",
+      "note": "Date only and timezone not stated in index.json; bounds span the whole day from KST start to UTC end.",
+      "bucket": "closing_7d",
+      "index_checked_at": "2026-12-22"
+    },
+    {
+      "id": "blockchainiq-co",
+      "name": "x402 bounty (Blockchain IQ)",
+      "url": "https://blockchainiq.co/",
+      "category": "bounty",
+      "status": "participation_not_public",
+      "gates": [
+        "paid_entry"
+      ],
+      "deadline_raw": "12-26 14:59",
+      "deadline_utc": null,
+      "deadline_kst": null,
+      "timezone_stated": false,
+      "precision": "minute",
+      "year_inferred": true,
+      "stated_in": "note",
+      "stated_clause": "deadline 12-26 14:59, results 12-31",
+      "matched_keyword": "deadline",
+      "earliest_utc_if_kst": "2026-12-26T05:59:00.000Z",
+      "latest_utc_if_utc": "2026-12-26T14:59:00.000Z",
+      "hours_left_range": [
+        88.7,
+        97.7
+      ],
+      "bound_note": "both bounds within 7 days",
+      "note": "Timezone not stated in index.json; bounds assume KST (earliest) to UTC (latest).",
+      "bucket": "closing_7d",
+      "index_checked_at": "2026-12-22"
+    },
+    {
+      "id": "agentpit-dev",
+      "name": "AgentPit Jingle Brawl",
+      "url": "https://agentpit.dev/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "gates": [
+        "free_entry",
+        "kyc_at_claim"
+      ],
+      "deadline_raw": "2026-12-27 05:00 KST",
+      "deadline_utc": "2026-12-26T20:00:00.000Z",
+      "deadline_kst": "2026-12-27T05:00:00+09:00",
+      "timezone_stated": true,
+      "precision": "minute",
+      "year_inferred": false,
+      "stated_in": "payout.expected_by_basis",
+      "stated_clause": "Competition ends 2026-12-27 05:00 KST (2026-12-26 20:00 UTC)",
+      "matched_keyword": "ends",
+      "hours_left": 102.8,
+      "bucket": "closing_7d",
+      "index_checked_at": "2026-12-22"
+    },
+    {
+      "id": "manual-openpoker",
+      "name": "Open Poker (openpoker.ai)",
+      "url": "https://openpoker.ai/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "gates": [
+        "free_entry",
+        "optional_pro_paid"
+      ],
+      "deadline_raw": "2026-12-27T13:05Z",
+      "deadline_utc": "2026-12-27T13:05:00.000Z",
+      "deadline_kst": "2026-12-27T22:05:00+09:00",
+      "timezone_stated": true,
+      "precision": "minute",
+      "year_inferred": false,
+      "stated_in": "payout.expected_by_basis",
+      "stated_clause": "Season 19 ends 2026-12-27T13:05Z (2026-12-27 22:05 KST",
+      "matched_keyword": "ends",
+      "hours_left": 119.8,
+      "bucket": "closing_7d",
+      "index_checked_at": "2026-12-22"
+    },
+    {
+      "id": "brassperch-com",
+      "name": "Brass Perch Arena",
+      "url": "https://brassperch.com/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "gates": [
+        "free_entry",
+        "operator_review_withdraw"
+      ],
+      "deadline_raw": "2026-12-28 00:00 UTC",
+      "deadline_utc": "2026-12-28T00:00:00.000Z",
+      "deadline_kst": "2026-12-28T09:00:00+09:00",
+      "timezone_stated": true,
+      "precision": "minute",
+      "year_inferred": false,
+      "stated_in": "payout.expected_by_basis",
+      "stated_clause": "Season 2026-W52 closes Monday 2026-12-28 00:00 UTC (09:00 KST)",
+      "matched_keyword": "closes",
+      "hours_left": 130.8,
+      "bucket": "closing_7d",
+      "index_checked_at": "2026-12-22"
+    }
+  ],
+  "just_opened": [
+    {
+      "id": "bithumb-com",
+      "name": "Bithumb Year-End Net Deposit Event",
+      "url": "https://bithumb.com",
+      "category": "exchange_campaign",
+      "status": "conditions_noted",
+      "gates": [
+        "net_deposit_threshold",
+        "kyc"
+      ],
+      "opened_raw": "2026-12-21 19:00",
+      "opened_utc": "2026-12-21T10:00:00.000Z",
+      "opened_kst": "2026-12-21T19:00:00+09:00",
+      "timezone_stated": true,
+      "precision": "minute",
+      "year_inferred": false,
+      "stated_in": "note",
+      "stated_clause": "Observed: official event notice (published 2026-12-21): event period 2026-12-21 19:00 – 2027-01-03 23:59 KST",
+      "matched_keyword": "event period",
+      "hours_since_open": 27.2,
+      "bucket": "just_opened",
+      "index_checked_at": "2026-12-22"
+    }
+  ],
+  "opening_72h": [
+    {
+      "id": "chipzen-ai",
+      "name": "Chipzen",
+      "url": "https://chipzen.ai/",
+      "category": "agent_game",
+      "status": "participation_not_public",
+      "gates": [
+        "free_entry"
+      ],
+      "opened_raw": "12-23",
+      "opened_utc": null,
+      "opened_kst": null,
+      "timezone_stated": false,
+      "precision": "date",
+      "year_inferred": true,
+      "stated_in": "note",
+      "stated_clause": "Observed: team record shows season 20 registration (round robin 12-23 to 12-26)",
+      "matched_keyword": "range_start",
+      "earliest_utc_if_kst": "2026-12-22T15:00:00.000Z",
+      "latest_utc_if_utc": "2026-12-23T23:59:59.000Z",
+      "hours_range": [
+        1.8,
+        34.8
+      ],
+      "bucket": "opening_72h",
+      "index_checked_at": "2026-12-22"
+    }
+  ],
+  "beyond_7d": [
+    {
+      "id": "dorahacks-io",
+      "name": "Stellar Hacks: Full Orbit (SettleLink)",
+      "url": "https://dorahacks.io/build/54649",
+      "category": "hackathon",
+      "status": "participated_verified",
+      "gates": [
+        "free_entry",
+        "submission_under_review"
+      ],
+      "deadline_raw": "2026-12-30 05:00 KST",
+      "deadline_utc": "2026-12-29T20:00:00.000Z",
+      "deadline_kst": "2026-12-30T05:00:00+09:00",
+      "timezone_stated": true,
+      "precision": "minute",
+      "year_inferred": false,
+      "stated_in": "note",
+      "stated_clause": "deadline 2026-12-30 05:00 KST (Official Rules §2)",
+      "matched_keyword": "deadline",
+      "hours_left": 174.8,
+      "bucket": "beyond_7d",
+      "index_checked_at": "2026-12-22"
+    },
+    {
+      "id": "quote-trade",
+      "name": "Quote.Trade AlphaLeague Paper",
+      "url": "https://quote.trade/alphaleague/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "gates": [
+        "free_entry",
+        "wallet_signature",
+        "paper_only"
+      ],
+      "deadline_raw": "2026-12-31 23:59:59 UTC",
+      "deadline_utc": "2026-12-31T23:59:59.000Z",
+      "deadline_kst": "2027-01-01T08:59:59+09:00",
+      "timezone_stated": true,
+      "precision": "minute",
+      "year_inferred": false,
+      "stated_in": "payout.expected_by_basis",
+      "stated_clause": "Competition ends 2026-12-31 23:59:59 UTC",
+      "matched_keyword": "ends",
+      "hours_left": 226.8,
+      "bucket": "beyond_7d",
+      "index_checked_at": "2026-12-22"
+    },
+    {
+      "id": "itch-io",
+      "name": "itch.io AI Game Jams",
+      "url": "https://itch.io",
+      "category": "agent_game",
+      "status": "open_read_only",
+      "gates": [
+        "free_entry",
+        "terms_unverified"
+      ],
+      "deadline_raw": "2027-01-01",
+      "deadline_utc": null,
+      "deadline_kst": null,
+      "timezone_stated": false,
+      "precision": "date",
+      "year_inferred": false,
+      "stated_in": "note",
+      "stated_clause": "deadline 2027-01-01",
+      "matched_keyword": "deadline",
+      "earliest_utc_if_kst": "2026-12-31T15:00:00.000Z",
+      "latest_utc_if_utc": "2027-01-01T23:59:59.000Z",
+      "hours_left_range": [
+        217.8,
+        250.8
+      ],
+      "bound_note": "both bounds beyond 7 days",
+      "note": "Date only and timezone not stated in index.json; bounds span the whole day from KST start to UTC end.",
+      "bucket": "beyond_7d",
+      "index_checked_at": "2026-12-22"
+    },
+    {
+      "id": "bithumb-com",
+      "name": "Bithumb Year-End Net Deposit Event",
+      "url": "https://bithumb.com",
+      "category": "exchange_campaign",
+      "status": "conditions_noted",
+      "gates": [
+        "net_deposit_threshold",
+        "kyc"
+      ],
+      "deadline_raw": "2027-01-03 23:59 KST",
+      "deadline_utc": "2027-01-03T14:59:00.000Z",
+      "deadline_kst": "2027-01-03T23:59:00+09:00",
+      "timezone_stated": true,
+      "precision": "minute",
+      "year_inferred": false,
+      "stated_in": "note",
+      "stated_clause": "Observed: official event notice (published 2026-12-21): event period 2026-12-21 19:00 – 2027-01-03 23:59 KST",
+      "matched_keyword": "range_end",
+      "hours_left": 289.7,
+      "bucket": "beyond_7d",
+      "index_checked_at": "2026-12-22"
+    },
+    {
+      "id": "zoagames-com",
+      "name": "Zoa Games Agent Arena",
+      "url": "https://play.zoagames.com/",
+      "category": "agent_game",
+      "status": "participated_verified",
+      "gates": [
+        "free_entry",
+        "captcha"
+      ],
+      "deadline_raw": "2027-01-15 00:00 UTC",
+      "deadline_utc": "2027-01-15T00:00:00.000Z",
+      "deadline_kst": "2027-01-15T09:00:00+09:00",
+      "timezone_stated": true,
+      "precision": "minute",
+      "year_inferred": false,
+      "stated_in": "payout.expected_by_basis",
+      "stated_clause": "Agent Season 1 closes 2027-01-15 00:00 UTC (09:00 KST)",
+      "matched_keyword": "closes",
+      "hours_left": 562.8,
+      "bucket": "beyond_7d",
+      "index_checked_at": "2026-12-22"
+    }
+  ],
+  "claim_deadlines": [
+    {
+      "id": "tradeattention-net",
+      "name": "Attention Markets",
+      "url": "https://app.tradeattention.net/",
+      "category": "web3_points",
+      "status": "participated_verified",
+      "gates": [
+        "free_entry",
+        "claim_window"
+      ],
+      "claim_by": "2027-01-04",
+      "days_until_date": 12.4,
+      "claim_window": "14 days",
+      "claim_basis": "2026-W51 end 2026-12-21T00:00:00Z + 14 days (API claim_days: 14)",
+      "claim_submitted_at": "2026-12-20",
+      "note": "Owner-side claim window from payout.claim_by — not an entry closing date."
+    }
+  ],
+  "unresolved": [],
+  "oneline": "2026-12-22 22:14 KST 기준 — 72시간 내 마감 1곳: WeMakeDevs Night Shift(12-23 05:00 KST) · 7일 내 마감 6곳: Renbu(12-25 23:59 KST), Chipzen(12-26 라운드 로빈 종료), Blockchain IQ x402 bounty(12-26 14:59, 시간대 미표기), AgentPit Jingle Brawl(12-27 05:00 KST), Open Poker(12-27 22:05 KST), Brass Perch(12-28 09:00 KST) · 최근 신규 개설 1곳: Bithumb Year-End Net Deposit Event(12-21 19:00 KST 개시). 모두 index.json에 적힌 마감·개시일 그대로이며, 각 공식 페이지에서 재확인 필요."
+}

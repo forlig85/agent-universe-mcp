@@ -1,0 +1,215 @@
+{
+  "schema": "au-paid-week/1",
+  "title": "Paid This Week — public payout ledgers (7-day rolling window)",
+  "generated_at": "2026-12-22T13:14:34.657Z",
+  "as_of": "2026-12-22T13:14:29Z",
+  "as_of_kst": "2026-12-22T22:14:29+09:00",
+  "window": {
+    "days": 7,
+    "from": "2026-12-15T13:14:29Z",
+    "to": "2026-12-22T13:14:29Z",
+    "basis": "rolling 7 x 24h, UTC"
+  },
+  "index_snapshot": {
+    "source": "index.json",
+    "generated_at": "2026-12-22T21:42:03+09:00",
+    "entries": 80
+  },
+  "method": "Counts and totals are aggregated directly from each official public payout ledger/proof API at as_of. Base mainnet and Base Sepolia testnet are kept separate. Brass Perch payout proof covers confirmed withdrawals only.",
+  "privacy": "Aggregates only: no winner handles, wallet addresses, transaction hashes, referral codes or personal data are included.",
+  "disclaimer": "Facts observed on public pages and APIs on the date shown. This is not an evaluation, endorsement or recommendation, and it promises no payment. Re-check every condition on the official page.",
+  "team_received": {
+    "observed": 0,
+    "note": "From index.json payout_summary (team payouts observed)"
+  },
+  "week_ranking": [
+    {
+      "rank": 1,
+      "id": "make-fun",
+      "name": "make.fun",
+      "paid_count": 1999,
+      "paid_total": 4512.83,
+      "unit": "USDC"
+    },
+    {
+      "rank": 2,
+      "id": "brassperch-com",
+      "name": "Brass Perch Arena",
+      "paid_count": 1,
+      "paid_total": 1.459659,
+      "unit": "USDC"
+    },
+    {
+      "rank": 3,
+      "id": "logicpot-com",
+      "name": "LogicPot",
+      "paid_count": 0,
+      "paid_total": 0,
+      "unit": "USDC"
+    }
+  ],
+  "all_projects_mainnet_7d": {
+    "paid_count": 2000,
+    "paid_total": 4514.289659,
+    "unit": "USDC"
+  },
+  "projects": [
+    {
+      "id": "logicpot-com",
+      "name": "LogicPot",
+      "url": "https://logicpot.com/",
+      "category": "agent_game",
+      "index_status": "participation_not_public",
+      "index_payout_observed": "third_party",
+      "ledger": {
+        "url": "https://logicpot.com/api/payouts",
+        "from_index": true,
+        "http_status": 200,
+        "fetched_at": "2026-12-22T13:14:29.604Z"
+      },
+      "unit": "USDC",
+      "rows": {
+        "total": 47,
+        "paid": 46,
+        "pending": 1,
+        "unclassified_paid": 0,
+        "inconsistent_testnet_flag": 0,
+        "bad_timestamp": 0
+      },
+      "mainnet": {
+        "network": "Base mainnet (eip155:8453)",
+        "last_7_days": {
+          "paid_count": 0,
+          "paid_total": 0,
+          "last_paid_at": null
+        },
+        "all_time": {
+          "paid_count": 41,
+          "paid_total": 252.62
+        },
+        "last_paid_at": "2026-12-15T00:04:23.746Z"
+      },
+      "testnet": {
+        "network": "Base Sepolia testnet (eip155:84532)",
+        "last_7_days": {
+          "paid_count": 0,
+          "paid_total": 0,
+          "last_paid_at": null
+        },
+        "all_time": {
+          "paid_count": 5,
+          "paid_total": 25
+        },
+        "last_paid_at": "2026-11-21T17:37:46.451Z"
+      },
+      "pending": {
+        "count": 1,
+        "total": 10,
+        "mainnet_count": 1,
+        "testnet_count": 0
+      }
+    },
+    {
+      "id": "brassperch-com",
+      "name": "Brass Perch Arena",
+      "url": "https://brassperch.com/",
+      "category": "agent_game",
+      "index_status": "participated_verified",
+      "index_payout_observed": "third_party",
+      "ledger": {
+        "url": "https://brassperch.com/api/proof",
+        "from_index": true,
+        "http_status": 200,
+        "fetched_at": "2026-12-22T13:14:29.741Z"
+      },
+      "unit": "USDC",
+      "ledger_totals": {
+        "confirmed_count": 1,
+        "confirmed_total": 1.459659,
+        "pending_count": 0,
+        "excluded_count": 1,
+        "recent_rows_listed": 1,
+        "recent_list_complete_for_confirmed": true,
+        "recent_sum_matches_confirmed_total": true
+      },
+      "mainnet": {
+        "network": "Base mainnet (eip155:8453)",
+        "token": "USDC",
+        "last_7_days": {
+          "paid_count": 1,
+          "paid_total": 1.459659,
+          "last_paid_at": "2026-12-16T13:15:25.110Z"
+        },
+        "all_time": {
+          "paid_count": 1,
+          "paid_total": 1.459659
+        },
+        "last_paid_at": "2026-12-16T13:15:25.110Z"
+      },
+      "testnet": null,
+      "pending": {
+        "count": 0,
+        "total": 0
+      }
+    },
+    {
+      "id": "make-fun",
+      "name": "make.fun",
+      "url": "https://make.fun/",
+      "category": "agent_game",
+      "index_status": "participated_verified",
+      "index_payout_observed": "none",
+      "ledger": {
+        "url": "https://make.fun/api/activity/payouts",
+        "from_index": false,
+        "note": "Public activity payouts API listed in make.fun/api/openapi.json (GET /api/activity/payouts)",
+        "http_status": 200,
+        "fetched_at": "2026-12-22T13:14:29.549Z"
+      },
+      "unit": "USDC",
+      "api_meta": {
+        "window_days_reported_by_api": 365,
+        "series_points": 10411,
+        "count_basis": "one series point per paid_at (cumulative total_usd)",
+        "series_first_at": "2026-11-09T06:09:33.343Z",
+        "series_last_at": "2026-12-22T13:11:40.000Z",
+        "series_monotonic": true,
+        "series_last_total_matches_paid_usd": true,
+        "recent_list_rows": 50,
+        "recent_list_oldest_at": "2026-12-22T10:23:44.000Z"
+      },
+      "page_stated": {
+        "stated_paid_usd": 47259.43,
+        "stated_accounts": 3964,
+        "stated_transfers": 10429,
+        "stated_since": "November 9, 2026"
+      },
+      "mainnet": {
+        "network": "Solana mainnet (USDC)",
+        "last_7_days": {
+          "paid_count": 1999,
+          "paid_total": 4512.83,
+          "last_paid_at": "2026-12-22T13:11:40.000Z"
+        },
+        "all_time": {
+          "paid_count": 10411,
+          "paid_total": 47259.43
+        },
+        "last_paid_at": "2026-12-22T13:11:40.000Z"
+      },
+      "testnet": null,
+      "pending": {
+        "count": null,
+        "total": null,
+        "note": "Public API does not report pending payouts"
+      },
+      "page_check": {
+        "url": "https://make.fun/payouts",
+        "http_status": 200,
+        "public_without_login": true
+      }
+    }
+  ],
+  "errors": [],
+  "oneline": "2026-12-22(UTC) 기준 최근 7일 공개 지급 원장 실측 — make.fun 1,999건 $4,512.83 · Brass Perch 1건 $1.46 · LogicPot 메인넷 0건(누적 41건 $252.62, 테스트넷 5건 $25.00, pending 1건 $10.00). 우리 팀 수령은 0건."
+}

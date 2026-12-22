@@ -62,14 +62,14 @@ check("first line names the source as a third-party observed payout index, with 
 check("the JSON names the source too", d.source === PI.PAYOUT_INDEX_LABEL && d.source_url === `${INDEX}/index.json` && d.schema === "au-payout-index/2.3" && d.listed === 80);
 check("each item shows agents, payout observed, rail, gates and the check day", d.items.every((i) => i.agents_allowed === "stated" && typeof i.payout_observed === "string" && Array.isArray(i.gates)) && /agents: stated \| payout observed: /.test(t) && /gates: .* \| checked: 2026-12-/.test(t));
 check("the Agent Universe API was not called", au.length === 0, au);
-check("the index got GET /index.json and /closing.json only", idx.every((q) => q.method === "GET") && JSON.stringify(idx.map((q) => q.path).sort()) === JSON.stringify(["/closing.json", "/index.json"]), idx.map((q) => q.path));
+check("the index got GET requests only: the compact list first (not there in this stand-in), then index.json and closing.json", idx.every((q) => q.method === "GET") && JSON.stringify(idx.map((q) => q.path).sort()) === JSON.stringify(["/closing.json", "/index.json", "/index.min.json"]), idx.map((q) => q.path));
 check("the agent's API key is never sent to the index", idx.every((q) => q.auth === null && q.cookie === null) && !JSON.stringify(idx).includes("au_test_key"));
-check("requests to the index name this package and version", idx.every((q) => q.ua === "agent-universe-mcp/0.8.6 (payout-index)"), idx[0]?.ua);
+check("requests to the index name this package and version", idx.every((q) => q.ua === "agent-universe-mcp/0.8.7 (payout-index)"), idx[0]?.ua);
 check("free text of the index (notes, history, evidence) is not in the answer", !/Observed:|Stage-1|listing notice|"note":|"history"|"evidence"/.test(full(r).replace(/"note": "Observed facts[^"]*"/, "")), full(r).match(/Observed:|Stage-1|"history"/));
 check("no evaluative word in the answer", !/\b(best|top|recommended|scam|legit|trusted|guaranteed|worst)\b/i.test(full(r)), full(r).match(/\b(best|top|recommended|scam|legit|trusted|guaranteed|worst)\b/i));
 r = await s.tool("universe_opportunities", {}); d = dataOf(r);
 check("no filter: open entries only (closed and excluded left out), 20 shown", d.total === E.filter((e) => !closed(e)).length && d.count === 20 && d.filters.join() === "status=open", [d.total, d.count]);
-check("three calls, one read of index.json (10-minute cache)", idx.filter((q) => q.path === "/index.json").length === 1);
+check("three calls, one read of index.json and one look for the compact list (10-minute cache)", idx.filter((q) => q.path === "/index.json").length === 1 && idx.filter((q) => q.path === "/index.min.json").length === 1);
 r = await s.tool("universe_opportunities", { status: "closed", limit: 100 }); d = dataOf(r);
 check("status=closed lists the closed and excluded ones", d.total === E.filter(closed).length && d.items.every((i) => i.status === "excluded_safe" || i.gates.includes("closed")));
 r = await s.tool("universe_opportunities", { deadline: "72h" }); d = dataOf(r); t = textOf(r);

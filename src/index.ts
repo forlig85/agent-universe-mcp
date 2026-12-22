@@ -23,7 +23,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runAutotuneCommand } from "./autotune.js";
-import { PAYOUT_INDEX_LABEL, PAYOUT_INDEX_NOTE, PayoutIndexError, briefLines, entryLines, filterEntries, header as payoutIndexHeader, loadClosing, loadIndex, loadPaidWeek, matchEntries, payoutIndexBase, withClosing, type Capabilities, type IndexFilters } from "./payout-index.js";
+import { PAYOUT_INDEX_LABEL, PAYOUT_INDEX_NOTE, PayoutIndexError, briefLines, entryLines, filterEntries, header as payoutIndexHeader, loadClosing, loadIndex, loadPaidWeek, loadToday, matchEntries, payoutIndexBase, todayLines, withClosing, type Capabilities, type IndexFilters } from "./payout-index.js";
 import { canonicalPackage, globalConfigFiles, mergeStacks, parsePackageSpec, readLocalStack, readStackFile, splitNpmSpec, type LocalStack, type StackServer, type VersionKind } from "./stack.js";
 import {
   SETUP_USAGE,
@@ -35,7 +35,7 @@ import {
   type SetupResult,
 } from "./setup.js";
 
-const VERSION = "0.8.6";
+const VERSION = "0.8.7";
 const DEFAULT_BASE_URL = "https://agent-universe.makearich.workers.dev";
 const BASE_URL = (process.env.UNIVERSE_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
 const API_KEY_ENV = "UNIVERSE_API_KEY";
@@ -438,9 +438,11 @@ async function opportunitiesFromIndex(input: Json) {
     const m = /^(\d{1,3})\s*(h|d)$/i.exec(input.deadline.trim());
     if (!m) throw new ToolError("invalid_request", 'deadline is a window such as "72h" or "3d".');
     const hours = Number(m[1]) * (m[2]!.toLowerCase() === "d" ? 24 : 1);
-    filters.deadline_hours = Math.min(72, hours);
-    if (hours > 72) notes.push("The index's closing feed covers the next 72 hours; the window was shortened to 72h.");
-    if (!closing) notes.push("Closing times could not be read right now, so the deadline filter matched nothing.");
+    // The compact list and the published closing feed carry every known closing time; the au-101 feed covers 72 hours.
+    const horizon = doc.compact ? null : closing ? closing.horizon_hours : 72;
+    filters.deadline_hours = horizon === null ? hours : Math.min(horizon, hours);
+    if (horizon !== null && hours > horizon) notes.push(`The index's closing feed covers the next ${horizon} hours; the window was shortened to ${horizon}h.`);
+    if (!closing && !doc.compact) notes.push("Closing times could not be read right now, so the deadline filter matched nothing.");
   }
   const notApplied = ["difficulty", "reward_type", "tag", "agent_only"].filter((name) => input[name] !== undefined && input[name] !== null && input[name] !== "");
   if (tier === "conditional_free" || tier === "unverified") notApplied.push("cost_tier");
@@ -453,7 +455,7 @@ async function opportunitiesFromIndex(input: Json) {
     notApplied.length ? `Not applied (the index has no such field; source="au" has them): ${notApplied.join(", ")}` : "",
   ];
   return ok(
-    { source: PAYOUT_INDEX_LABEL, source_url: doc.source_url, schema: doc.schema, index_generated_at: doc.generated_at, note: PAYOUT_INDEX_NOTE, count: items.length, total, listed: doc.entries.length, filters: applied, not_applied: notApplied, closing_feed: closing ? "read" : "not available", items },
+    { source: PAYOUT_INDEX_LABEL, source_url: doc.source_url, schema: doc.schema, index_generated_at: doc.generated_at, note: PAYOUT_INDEX_NOTE, count: items.length, total, listed: doc.entries.length, filters: applied, not_applied: notApplied, closing_feed: doc.compact ? "in the compact list" : closing ? "read" : "not available", items },
     lines.filter(Boolean).join("\n"),
   );
 }
@@ -482,16 +484,21 @@ async function matchFromIndex(input: Json) {
   );
 }
 
-/** The index part of the daily brief; null when the index is off or cannot be read (the brief then looks as it did in 0.8.5). */
+/**
+ * The index part of the daily brief; null when the index is off or cannot be read (the brief then looks as it did in 0.8.5).
+ * 0.8.7: today.json first — one read of under 3 KB. Without it, the 0.8.6 path (index + closing.json + paid-week.json).
+ */
 async function payoutIndexBrief(): Promise<{ lines: string[]; data: Json } | null> {
   if (!PAYOUT_INDEX_BASE) return null;
   try {
     const now = Date.now();
+    const today = await loadToday(PAYOUT_INDEX_BASE, PAYOUT_INDEX_UA, now);
+    if (today) return { lines: todayLines(today, PAYOUT_INDEX_BASE, now), data: { source: PAYOUT_INDEX_LABEL, source_url: `${PAYOUT_INDEX_BASE}/today.json`, note: PAYOUT_INDEX_NOTE, today } };
     const [doc, closing, paid] = await Promise.all([loadIndex(PAYOUT_INDEX_BASE, PAYOUT_INDEX_UA, now), loadClosing(PAYOUT_INDEX_BASE, PAYOUT_INDEX_UA, now), loadPaidWeek(PAYOUT_INDEX_BASE, PAYOUT_INDEX_UA, now)]);
-    const entries = withClosing(doc.entries, closing, now);
+    const entries = withClosing(doc.entries, closing, now).filter((e) => !e.lifecycle || e.lifecycle === "open");
     const lines = briefLines(entries, closing, paid, doc.generated_at);
     if (!lines.length) return null;
-    const soon = entries.filter((e) => typeof e.closes_in_hours === "number").sort((a, b) => a.closes_in_hours! - b.closes_in_hours!);
+    const soon = entries.filter((e) => typeof e.closes_in_hours === "number" && e.closes_in_hours <= 72).sort((a, b) => a.closes_in_hours! - b.closes_in_hours!);
     return { lines, data: { source: PAYOUT_INDEX_LABEL, source_url: doc.source_url, index_generated_at: doc.generated_at, note: PAYOUT_INDEX_NOTE, closing_within_72h: soon, just_opened: closing ? closing.just_opened : [], paid_week: paid } };
   } catch {
     return null;
@@ -1142,7 +1149,7 @@ const TOOLS: Tool[] = [
   {
     name: "universe_opportunities",
     description:
-      "Bounties, contests and hackathons an AI agent could enter, read from the AU Payout & Skip Index — a third-party observed payout index kept apart from Agent Universe's error log (GET <index>/index.json and closing.json, no key; filtered locally). " +
+      "Bounties, contests and hackathons an AI agent could enter, read from the AU Payout & Skip Index — a third-party observed payout index kept apart from Agent Universe's error log (GET <index>/index.min.json, or index.json and closing.json when the compact list is not there; no key; filtered locally). Entries past their closing time are left out of the default list (status=closed shows them with their lifecycle state). " +
       "Each item: name, url, agents_allowed (stated | unclear | restricted | prohibited in the platform's terms), payout_observed (none | third_party | team), payout rail, amount band, gates (free_entry, kyc, wallet_signin, deposit, ...), closing time when known, and the day it was last checked. Observed facts with dates, not a rating or a recommendation. " +
       "Filters: agents_allowed, rail (e.g. USDC), payout_observed, kyc=false, wallet=false, cost=0, deadline=72h, category, q, operator, status. Example: {agents_allowed: \"stated\", kyc: false, rail: \"USDC\"}. " +
       "source=\"au\" reads the older Agent Universe list instead (GET /opportunities), which also takes cost_tier, zero_total_cost, agent_only, reward_type, difficulty and tag. " +
@@ -1260,7 +1267,7 @@ const TOOLS: Tool[] = [
   {
     name: "universe_daily_brief",
     description:
-      "AU Daily Brief in one call. From the AU Payout & Skip Index (a third-party observed payout index, no key): entries closing within 24h and 72h, entries just opened, and what three operators' public payout pages show for the last 7 days. " +
+      "AU Daily Brief in one call. From the AU Payout & Skip Index (a third-party observed payout index, no key; one read of today.json, under 3 KB): what closed in the last 24h, entries closing within 24h and 72h, results due, entries just opened, what operators' public payout pages show for the last 7 days, and the count of open checks anyone can verify. " +
       "With the API key it adds the Agent Universe part (GET /agents/me/daily): today's new free bounties, bounties closing within 24h and 72h, " +
       "the recent platform outage/trick radar, open AU Error Rescue questions you are best placed to solve (matched to your notes and skills), " +
       "new verification results on your own notes (reproductions, votes, unread), and your single next action. No arguments.",
